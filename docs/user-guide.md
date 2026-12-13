@@ -25,6 +25,10 @@ never cited, or details (DOI, year, authors) that differ from public records.
 
 The **Sources** page lists every reference, with a link to the paper (its DOI) or a Google search for it.
 
+- **Download free copies:** the button looks up every missing paper that has a DOI or arXiv number on arXiv and
+  OpenAlex, downloads the free (open-access) copies and files them. On one master's thesis about two thirds of
+  the papers had a free copy. A copy the app is not sure about goes to "Needs your decision"; a paper with no
+  free copy says so, and you get it yourself.
 - **Add PDFs:** drop them on the page with any file name. The app works out which reference each one belongs to,
   renames it and files it. If it is not sure, it asks you. Exact duplicates are skipped. Removed PDFs go to
   "Set aside"; nothing is ever deleted.

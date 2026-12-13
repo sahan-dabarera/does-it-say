@@ -4,7 +4,7 @@ import time
 import traceback
 from datetime import datetime
 
-from . import review, versions, workflow
+from . import freepdf, review, versions, workflow
 
 LOCK = threading.Lock()
 GRACE = 60  # seconds to wait after the limit renews, because clocks differ; also stops instant retries
@@ -119,6 +119,14 @@ def analyse(project, numbers, again=False, auto=True):
     return start(Job(project.name, "analyse", numbers), work)
 
 
+def download(project):
+    """Download free copies of the missing papers."""
+    def work(job):
+        freepdf.find_free(project, job.log.append, job.cancel.is_set, job.track)
+        return "stopped" if job.cancel.is_set() else "done"
+    return start(Job(project.name, "download"), work)
+
+
 def stop(name):
-    if active(name, "analyse"):
+    if active(name, "analyse") or active(name, "download"):
         jobs[name].cancel.set()

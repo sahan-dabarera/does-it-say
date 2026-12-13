@@ -68,6 +68,18 @@ def read(p, say=print):
         say(f"WARNING: {len(thesis['unplaced_links'])} citation links could not be tied to text. See data/thesis.json")
 
 
+def adopt(r, found):
+    """Fill in details a PDF bibliography lacks from a public record that agrees with it."""
+    rec = found["record"]
+    if not rec or r["details_from"] != "pdf":
+        return
+    if found["status"] == "verified":
+        r.update(title=rec["title"], authors=rec["authors"], venue=rec["venue"])
+        r["year"] = r["year"] if r["year"] in rec["year"] else rec["year"][0]
+    elif found["status"] == "preprint":  # the arXiv version of the same paper: the thesis cites the published one
+        r.update(title=rec["title"], authors=rec["authors"])
+
+
 def lookup(p, say=print, refresh=False):
     refs = p.load("thesis")["references"]
     cache_file = p.data / "lookup_cache.json"
@@ -92,9 +104,7 @@ def lookup(p, say=print, refresh=False):
         cache[cache_key(r)] = r["lookup"] = found
         rec = found["record"]
         r["doi"] = found["doi"]
-        if rec and found["status"] == "verified" and r["details_from"] == "pdf":
-            r.update(title=rec["title"], authors=rec["authors"], venue=rec["venue"])
-            r["year"] = r["year"] if r["year"] in rec["year"] else rec["year"][0]
+        adopt(r, found)
         kind = r.get("type") or (rec or {}).get("type") or ""
         r["manual"] = kind in NOT_PAPERS or (kind == "misc" and not r["doi"] and not r.get("arxiv"))
     write_json(cache_file, cache)

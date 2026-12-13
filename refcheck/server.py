@@ -610,6 +610,11 @@ def start_check(name: str, s: Start):
     return attempt(jobs.analyse, p, s.only, s.again, s.auto).view()
 
 
+@app.post("/api/{name}/free")
+def start_free(name: str):
+    return attempt(jobs.download, changeable(name)).view()
+
+
 @app.post("/api/{name}/stop")
 def stop_check(name: str):
     jobs.stop(name)

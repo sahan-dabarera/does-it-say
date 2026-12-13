@@ -42,6 +42,7 @@ function jobText(j) {
   if (!j.active) return '';
   if (j.kind == 'prepare') return 'Reading the thesis';
   if (j.stopping) return 'Stopping after this paper';
+  if (j.kind == 'download') return `Looking for free copies: ${finished(j)} of ${j.papers.length} papers done`;
   return j.state == 'waiting' ? `Usage limit reached. Continues at ${clock(j.resume_at + 60)}` : `Analysing: ${finished(j)} of ${j.papers.length} papers done`;
 }
 function header(tab, ...extra) {

@@ -1,5 +1,5 @@
 """The sources tab: every reference with its PDF, what is missing, and what needs a decision."""
-from . import engine, library, reading, review, webpage
+from . import engine, freepdf, library, reading, review, webpage
 from .project import read_json
 from .report import find_link
 
@@ -45,7 +45,9 @@ def load(project):
             "venue": r.get("venue"), "doi": r.get("doi"), "link": find_link(r), "manual": r["manual"],
             "status": status_of(r, file, problem, saved.get("unavailable")),
             "unavailable": bool(saved.get("unavailable")) and not file, "page_link": webpage.suggest(r),
-            "web": (file or {}).get("web"), "problem": problem, "citations": len(mine),
+            "web": (file or {}).get("web"), "problem": problem,
+            "free": None if file else saved.get("free"), "can_free": bool(r.get("doi") or freepdf.arxiv_number(r)),
+            "citations": len(mine),
             "checked": up_to_date(folder, saved, mine, worded), "same_as": same.get(n, []),
             "file": {k: file.get(k) for k in ("name", "original_name", "pages", "scanned", "matched_by")} if file else None,
             "percent": estimate(saved, len(mine)), "read_pages": reading.spans(saved.get("read_pages") or []),

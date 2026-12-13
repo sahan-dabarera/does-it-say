@@ -34,6 +34,8 @@ Finished papers are saved, so nothing is checked twice.
 - **To Claude** (through Claude Code): the sentences being checked, the text around them, and the cited papers.
 - **To doi.org, Crossref and OpenAlex:** titles, authors, years and DOIs of the references (the printed reference
   entry if it has no title). The thesis text is never sent there.
+- **Download free copies** asks OpenAlex where a free copy of each missing paper is, sending only its DOI, and
+  downloads it from arXiv or the site OpenAlex lists.
 - **Everything else stays on your computer** in the `projects` folder: the thesis, the papers, the results, your
   decisions (`data/decisions.json`, with every change logged in `data/decisions_log.jsonl`) and the chats.
 

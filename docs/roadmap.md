@@ -4,19 +4,21 @@ The goal: a tool any student can install, use with the AI subscription they alre
 recommend. Ranked by what most stops people from using or recommending it today. Effort: **S** under an hour,
 **M** about a day, **L** several days. Ideas and pull requests are welcome.
 
+## Done
+
+- Download free (open-access) copies of the papers with one click
+- Say how many usage windows an analysis needs, and how long the waits take, before it starts
+
 ## Now
 
 | What | Why | Effort |
 |---|---|---|
-| Estimate before Analyse | Say how many papers and roughly how many usage windows a run takes before it starts | S |
-| Short GIF of the review flow | Shows what the app does in five seconds | S |
+| **Any AI subscription, not only Claude** | One engine interface with Claude Code, Codex and Gemini CLI, plus your own API key. The verdicts must stay checked against the paper whichever model answers | M–L |
 
 ## Next: who can use it
 
 | What | Why | Effort |
 |---|---|---|
-| Download open-access papers automatically | arXiv and many journals are free; only paywalled papers should need you | S–M |
-| **Any AI subscription, not only Claude** | One engine interface with Claude Code, Codex and Gemini CLI, plus your own API key. The verdicts must stay checked against the paper whichever model answers | M–L |
 | Author-year citations without links (APA, Harvard) | Today these need clickable links in the PDF; most students outside engineering use them | M–L |
 | macOS and Linux | A start script, the Trash instead of the Recycle Bin, and tests on all three systems | M |
 | Easier install | One command or a download, instead of Python, a venv and pip | M |

@@ -18,7 +18,7 @@
 <label class="drop" id="drop"><input type="file" accept=".pdf,application/pdf" multiple><b>Drop all your PDFs here, or click to choose</b><br><span id="up" role="status"></span></label>
 <div id="result"></div>
 <section id="ask" hidden><h2>Needs your decision</h2><div id="asks"></div></section>
-<div class="row" id="tools"><span id="chips" class="row"></span><input id="q" type="search" placeholder="Search title, author, year or DOI" aria-label="Search sources"><button id="copy">Copy missing list</button></div>
+<div class="row" id="tools"><span id="chips" class="row"></span><input id="q" type="search" placeholder="Search title, author, year or DOI" aria-label="Search sources"><button id="free" title="Looks up free copies on arXiv and OpenAlex and files the ones it is sure about">Download free copies</button><button id="copy">Copy missing list</button></div>
 <ul id="rows"></ul>
 <details id="aside" hidden><summary class="dim"></summary><ul></ul></details>
 </main>
@@ -35,7 +35,9 @@ const button = (text, f, cls = 'link') => { const b = el('button', {className: c
 const people = r => r.authors.length > 3 ? r.authors.slice(0, 3).join('; ') + ' and others' : r.authors.join('; ');
 const about = r => [people(r), r.year, r.venue].filter(Boolean).join(', ');
 const inJob = n => job.kind == 'analyse' ? job.papers.find(p => p.number == n) : null;
-const working = r => job.active && inJob(r.number) ? 1 : 0;  // shown first while an analysis runs
+const inFetch = n => job.kind == 'download' ? job.papers.find(p => p.number == n) : null;
+const working = r => job.active && (inJob(r.number) || inFetch(r.number)) ? 1 : 0;  // shown first while a job runs
+const fetchable = () => data.rows.filter(r => r.status == 'missing' && r.can_free && !r.unavailable);
 const fresh = () => data.rows.filter(r => r.status == 'ready' && !r.checked && r.citations);
 
 const load = guard(async () => {
@@ -49,9 +51,12 @@ function draw() {
     const b = aria(el('button', {className: 'chip ' + (COLOUR[s] || '')}, s && el('span', {className: 'dot'}), s ? `${LABEL[s]} ${n(s)}` : `All ${data.rows.length}`), 'pressed', filter == s);
     b.onclick = () => { filter = s; draw(); }; return b; }));
   $('copy').hidden = !n('missing');
+  $('free').hidden = !fetchable().length; $('free').disabled = job.active;
   drawRows(); drawAsks(); drawAside(); drawFoot();
 }
 function statusOf(r) {
+  const d = inFetch(r.number);
+  if (d && job.active && !['done', 'failed'].includes(d.state)) return ['blue', {waiting: 'Waiting its turn', looking: 'Looking for a free copy', downloading: 'Downloading'}[d.state]];
   const w = inJob(r.number);
   if (w?.state == 'failed' && !r.checked) return ['red', 'Analysis failed'];
   if (w && job.active && w.state != 'done') return ['blue', {claims: 'Reading the claims', checking: 'Analysing', waiting: 'Waiting its turn'}[w.state]];
@@ -74,6 +79,7 @@ function row(r) {
       r.problem && el('p', {className: 'warn', textContent: r.problem}),
       r.web && el('p', {className: 'dim'}, `Web page saved on ${r.web.saved} from `, el('a', {href: r.web.url, target: '_blank', rel: 'noreferrer', textContent: r.web.url})),
       r.unavailable && el('p', {className: 'dim', textContent: 'You cannot get this PDF. Decide its citations by hand in the review.'}),
+      r.free && r.free.note && el('p', {className: r.free.result == 'question' ? 'warn' : 'dim', textContent: r.free.note + ({none: ' It may be behind a paywall: try the link, or your library.', failed: ' Open the link and save the PDF yourself.'}[r.free.result] || '')}),
       f?.scanned && el('p', {className: 'warn', textContent: 'No readable text in this PDF: its quotes cannot be verified, so read the pages yourself.'}),
       w?.state == 'failed' && !r.checked && w.note != r.problem && el('p', {className: 'bad', textContent: w.note}),
       r.same_as.length > 0 && el('p', {className: 'warn', textContent: `Same source as ${r.same_as.map(n => `[${n}]`).join(', ')}`})),
@@ -111,6 +117,7 @@ function drawAside() {
   d.lastElementChild.replaceChildren(...data.aside.map(f => el('li', {}, f.split('/').pop() + '  ', button('Put back', async () => { const r = await api('restore', {file: f}); toast(r.filed.length ? `Filed as [${r.filed[0].number}].` : 'Put back.'); await load(); }))));
 }
 $('q').oninput = () => drawRows();
+$('free').onclick = guard(async () => { $('free').disabled = true; job = await api('free', {}); draw(); follow(); });
 $('copy').onclick = guard(async () => {
   const miss = data.rows.filter(r => r.status == 'missing');
   await navigator.clipboard.writeText(miss.map(r => `[${r.number}] ${r.title}\n${about(r)}\n${r.link}`).join('\n\n'));
@@ -218,6 +225,12 @@ function choose(rows, again = false) {
 function drawFoot() {
   const box = $('foot').firstElementChild, n = fresh(), any = data.rows.some(r => r.checked);
   $('foot').hidden = false;
+  if (job.kind == 'download' && job.active) {
+    const stop = button('Stop', async () => { await api('stop', {}); await tick(); }, '');
+    stop.disabled = job.stopping;
+    box.replaceChildren(el('span', {role: 'status', textContent: jobText(job)}), el('div', {className: 'bar'}, el('i', {style: `width:${100 * finished(job) / Math.max(1, job.papers.length)}%`})), stop);
+    return;
+  }
   if (job.kind == 'analyse' && job.active) {
     const stop = button(job.state == 'waiting' ? 'Cancel waiting' : 'Stop', async () => { await api('stop', {}); await tick(); }, '');
     stop.disabled = job.stopping;
@@ -234,6 +247,7 @@ function drawFoot() {
 }
 const tick = guard(async () => {
   const j = await api('check');
+  if (job.kind == 'download' && job.active && !j.active && j.log.length) toast(j.log.at(-1));
   if (finished(j) != finished(job) || j.active != job.active) return load();
   const moved = JSON.stringify(j.papers) != JSON.stringify(job.papers);
   job = j; drawFoot(); if (moved) drawRows(); follow();

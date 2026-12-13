@@ -18,7 +18,8 @@ sentence says the robot used a simulator; the highlighted passage in the paper s
 ## Features
 
 - **Reads your thesis PDF**: references, citations, DOIs, and warnings about the bibliography.
-- **Files your papers**: drop in downloaded PDFs with any name; each is matched to its reference and renamed.
+- **Collects your papers**: downloads the free (open-access) ones for you, and files the PDFs you drop in under the
+  right reference, whatever their names.
 - **Checks every citation**: supported, partly supported, contradicted, or no supporting passage found.
 - **Shows the evidence**: your sentence and the paper side by side, with the supporting passage highlighted.
 - **Discuss with Claude**: a chat about one citation, with the paper as context, that can propose a fix.
@@ -82,7 +83,8 @@ To try it first without your own thesis, use the [example thesis](examples/).
 ## Usage
 
 1. **Add your thesis** PDF (and `.bib` file, if you have one) on the home page.
-2. **Collect the papers** on the Sources page: drop in the PDFs, or mark a paper you cannot get.
+2. **Collect the papers** on the Sources page: download the free ones with one click, drop in the rest, or mark
+   a paper you cannot get.
 3. **Analyse** the papers. If you hit a usage limit, the app waits for the reset and continues.
 4. **Review** each citation: `Y` for OK, `N` for needs fixing, `C` to discuss it with Claude.
 5. **Export the report** and fix your thesis. Upload the new version to check only what changed.
