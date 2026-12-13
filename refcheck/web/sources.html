@@ -185,6 +185,15 @@ function choosePages(r) {
 }
 
 // ---------- analysing ----------
+// how many 5-hour windows a run needs, and how long the waiting takes
+function windows(p, left, u) {
+  if (p <= left * .9) return '';
+  const more = Math.ceil(Math.max(p - left * .9, 1) / 90);
+  const first = u && u.resets_at * 1000 > Date.now() ? (u.resets_at * 1000 - Date.now()) / 36e5 : 5;  // the first wait ends at the reset
+  const hours = Math.max(1, Math.round(first + (more - 1) * 5));
+  return ` This needs about ${more + 1} windows: with the waits in between, expect it to take up to ${plural(hours, 'hour')}.`
+    + ' Leave "wait until it renews" on to let it run by itself, or analyse fewer papers now.';
+}
 function choose(rows, again = false) {
   $('dlgh').textContent = again ? 'Analyse again' : 'Analyse papers';
   const boxes = rows.map(() => el('input', {type: 'checkbox', checked: true})), auto = el('input', {type: 'checkbox', checked: store('auto') !== false});
@@ -195,7 +204,7 @@ function choose(rows, again = false) {
   }, 'main');
   const sum = () => {
     const p = Math.ceil(on().reduce((s, r) => s + r.percent, 0)), u = data.usage, left = u ? 100 - u.used : 100; go.disabled = !on().length; go.textContent = `Analyse ${plural(on().length, 'paper')}`;
-    est.textContent = `Estimated use: about ${p}% of a 5-hour Pro window.` + (u ? ` When Claude last reported it (${clock(u.when)}), ${u.used}% was already used; it renews at ${clock(u.resets_at)}.` : '') + (p > left * .9 ? ' This will probably need more than one window.' : '');
+    est.textContent = `Estimated use: about ${p}% of a 5-hour Pro window.` + (u ? ` When Claude last reported it (${clock(u.when)}), ${u.used}% was already used; it renews at ${clock(u.resets_at)}.` : '') + windows(p, left, u);
     every.textContent = boxes.some(b => b.checked) ? 'Select none' : 'Select all';
   };
   const every = button('', () => { const to = !boxes.some(b => b.checked); boxes.forEach(b => b.checked = to); sum(); });

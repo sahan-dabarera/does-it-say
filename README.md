@@ -37,7 +37,8 @@ Nothing is shown as support unless it really is in the paper. More in [How it wo
 
 - Windows 10 or 11 (macOS and Linux are untested)
 - Python 3.12 or newer
-- [Claude Code](https://code.claude.com/docs), signed in to a Claude subscription
+- [Claude Code](https://code.claude.com/docs), signed in to a Claude subscription (other AI subscriptions are
+  [planned](docs/roadmap.md))
 
 ## Quick start
 
@@ -86,6 +87,8 @@ To try it first without your own thesis, use the [example thesis](examples/).
 4. **Review** each citation: `Y` for OK, `N` for needs fixing, `C` to discuss it with Claude.
 5. **Export the report** and fix your thesis. Upload the new version to check only what changed.
 
+![Reviewing citations with the keyboard: next passage, needs fixing, next issue](docs/images/review.gif)
+
 See the [user guide](docs/user-guide.md) for every page and keyboard shortcut.
 
 ## Limitations
@@ -107,11 +110,11 @@ OpenAlex. Details in [what is sent where](docs/how-it-works.md#what-is-sent-wher
 - [User guide](docs/user-guide.md)
 - [How it works](docs/how-it-works.md), including similar tools
 - [Command line and development](docs/command-line.md)
-- [Roadmap](docs/roadmap.md): Codex and API keys, macOS and Linux, Zotero collections
+- [Roadmap](docs/roadmap.md): any AI subscription (Codex, Gemini), macOS and Linux, Zotero collections
 
 ## Contributing
 
-Issues and pull requests are welcome. Run the tests with `.venv\Scripts\python -m pytest tests`; they never call
+DoesItSay is maintained in my spare time. Issues and pull requests are welcome, but replies may take a while. Run the tests with `.venv\Scripts\python -m pytest tests`; they never call
 Claude.
 
 ## License
