@@ -1,0 +1,43 @@
+\documentclass[11pt]{article}
+\usepackage[margin=2.6cm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\title{Learning Robot Control from Little Data\\[4pt]\large An example thesis chapter for DoesItSay}
+\author{Example Student}
+\date{}
+\begin{document}
+\maketitle
+
+\section{Introduction}
+
+Deep reinforcement learning (RL) lets robots learn behaviour from experience, but it needs a large amount of
+trial and error. Because interacting with the environment can be costly and dangerous, many real-world domains
+remain out of reach for RL~\cite{survey}. This chapter looks at two ways to reduce that cost: learning a model of
+the world, and learning from data that was collected earlier.
+
+\section{World models on real robots}
+
+Planning inside a learned world model reduces the amount of trial and error needed in the real environment.
+Using this idea, Dreamer trained a quadruped robot to roll off its back, stand up and walk from scratch in about
+one hour, directly in the real world and without resets~\cite{daydreamer}. The same experiments relied on a policy
+that was first pre-trained in a physics simulator before it was moved to the real robot~\cite{daydreamer}.
+
+Dreamer also learned to pick and place objects with two different robot arms, directly from camera images and
+sparse rewards~\cite{daydreamer}, clearly exceeding the performance of human operators~\cite{daydreamer}.
+The hyperparameters were tuned separately for each of the four robots~\cite{daydreamer}.
+
+\section{Learning from collected data}
+
+Offline RL learns exclusively from static datasets of previously collected interactions, which makes it possible
+to extract policies from large and diverse datasets~\cite{survey}. It is therefore particularly appealing for
+real-world applications such as healthcare, education and robotics~\cite{survey}. Offline RL methods have been
+shown to outperform online RL on every standard benchmark~\cite{survey}.
+
+\begin{thebibliography}{9}
+\bibitem{daydreamer} P.~Wu, A.~Escontrela, D.~Hafner, K.~Goldberg and P.~Abbeel,
+``DayDreamer: World Models for Physical Robot Learning,'' in \emph{Conference on Robot Learning (CoRL)}, 2022.
+doi:10.48550/arXiv.2206.14176.
+\bibitem{survey} R.~F.~Prudencio, M.~R.~O.~A.~Maximo and E.~L.~Colombini,
+``A Survey on Offline Reinforcement Learning: Taxonomy, Review, and Open Problems,''
+\emph{IEEE Transactions on Neural Networks and Learning Systems}, 2023. doi:10.48550/arXiv.2203.01387.
+\end{thebibliography}
+\end{document}

@@ -10,6 +10,11 @@ DoesItSay reads your thesis, finds every citation, and asks Claude whether the c
 The passage Claude relies on is highlighted in the paper itself, so you judge the evidence, not the AI's opinion.
 It runs on your own computer with your own Claude subscription.
 
+![The review screen: a thesis sentence flagged as contradicted, next to the passage in the cited paper that contradicts it](docs/images/review.jpg)
+
+<sub>The [example thesis](examples/) checked against DayDreamer (Wu et al., 2022, CC BY 4.0). The highlighted
+sentence says the robot used a simulator; the highlighted passage in the paper says it did not.</sub>
+
 ## Features
 
 - **Reads your thesis PDF**: references, citations, DOIs, and warnings about the bibliography.
@@ -70,6 +75,8 @@ Finally, tell me in a few lines how to start it again next time.
 ```
 
 </details>
+
+To try it first without your own thesis, use the [example thesis](examples/).
 
 ## Usage
 
