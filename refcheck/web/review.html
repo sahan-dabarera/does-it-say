@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reference review</title>
+<link rel="stylesheet" href="/web/common.css">
+<style>
+body{height:100vh;display:grid;grid-template:auto minmax(0,1fr) auto / minmax(0,1fr)}
+#chips .chip{border-color:transparent}#chips .chip[aria-pressed=true]{border-color:var(--fg);background:var(--panel);font-weight:650}
+main{display:grid;grid-template-columns:var(--side,330px) 7px minmax(0,var(--a,.9fr)) 7px minmax(0,var(--b,1.1fr));min-height:0}
+.wide main{grid-template-columns:minmax(0,var(--a,.9fr)) 7px minmax(0,var(--b,1.1fr))}.wide #mid,.wide #g1{display:none}body:not(.wide) #mini{display:none}
+.grip{cursor:col-resize;background:var(--line);border:solid var(--bg);border-width:0 3px;touch-action:none}.grip:hover,.grip:focus-visible,.grip.drag{background:var(--focus)}
+.drag *{user-select:none}
+#mini{display:flex;gap:14px;align-items:center;padding:7px 14px;border-top:1px solid var(--line);background:var(--panel)}#mini .verdict{font-size:14px;white-space:nowrap}#mini .s{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mini .act button{padding:5px 12px;white-space:nowrap}#mini:empty{display:none}
+.pane{display:grid;grid-template-rows:auto 1fr;min-height:0;min-width:0}
+.ptop{display:flex;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--panel);min-height:44px}
+.ptop b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.ptop input{width:150px}.ptop .z{padding:5px 9px}
+.scroll{overflow:auto;background:var(--desk);padding:10px;position:relative}
+.page{position:relative;margin:0 auto 10px;background:#fff;box-shadow:0 1px 3px #0004}
+.page img{width:100%;height:100%;display:block}
+.mark{position:absolute;mix-blend-mode:multiply;background:#ffe56a;border-radius:2px}
+.mark.cite{background:#9ecbff}.mark.on{background:#ffc832;box-shadow:0 0 0 2px #e08a00}.mark.hit{background:#a9ecc0}.mark.hit.on{background:#63d98d;box-shadow:0 0 0 2px #14803f}
+.empty{max-width:340px;margin:15vh auto;text-align:center;color:var(--dim)}
+#mid{display:grid;grid-template-rows:minmax(0,var(--top,1.2fr)) 7px minmax(110px,var(--bottom,1fr));min-height:0;min-width:0}
+#top{overflow:auto;min-height:0}#g3{cursor:row-resize;border-width:3px 0}
+.chatting #mid{grid-template-rows:minmax(0,1fr) auto}.chatting #card,.chatting #list,.chatting #g3{display:none}body:not(.chatting) #chat{display:none}
+.chatting #chat{order:-1}.chatting #top{max-height:55vh}
+.wrapping #ask,.wrapping #decide{display:none}
+.sum h3{font-size:12px;font-weight:600;color:var(--dim);margin:14px 0 4px}.sum h3:first-child{margin-top:0}.sum p{margin:0}
+.sum .saved{color:var(--green,#3fb950);font-weight:650;font-size:15px;margin-bottom:4px}.sum textarea{width:100%}
+.sum .go{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:16px}
+#card{padding:14px}.next-step{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;padding:8px;border-radius:6px;background:var(--panel)}#decide{padding:10px 14px;border-top:1px solid var(--line)}#decide:empty{display:none}
+#card h2{font-size:12px;font-weight:600;color:var(--dim);margin:14px 0 3px}
+.verdict{display:flex;gap:8px;align-items:center;font-weight:650;font-size:16px;color:var(--c)}
+.quote{display:block;width:100%;text-align:left;margin:5px 0;background:var(--panel)}
+.quote span.q{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.quote[aria-current=true] span.q{-webkit-line-clamp:none}
+details{margin-top:10px}summary{cursor:pointer;color:var(--dim);font-size:12px;font-weight:600}
+.quote[aria-current=true]{border-color:#e08a00;box-shadow:inset 3px 0 #e08a00}
+.act{display:flex;flex-wrap:wrap;gap:6px}.act button{flex:1 1 auto;padding:8px 8px;font-weight:600}
+.act [data-d=ok][aria-pressed=true],.act [data-d=hand][aria-pressed=true]{background:var(--green);color:var(--bg)}
+.act [data-d=fix][aria-pressed=true]{background:var(--red);color:var(--bg)}.act [data-d=keep][aria-pressed=true]{background:var(--grey);color:var(--bg)}
+textarea{width:100%;resize:vertical;margin-top:6px}
+#fix{margin-top:10px;display:grid;gap:6px}#fix label{font-size:12px;font-weight:600;color:var(--dim)}#fix select{width:100%}
+.same{border-left:3px solid var(--line);padding:2px 8px;margin:4px 0}
+#list{overflow:auto;margin:0;padding:0;list-style:none}
+#list button{display:flex;gap:9px;align-items:flex-start;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;padding:7px 14px}
+#list .dot{margin-top:5px}
+#list [aria-current=true]{background:var(--panel);box-shadow:inset 3px 0 var(--focus)}
+#list .s{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#list .tag{white-space:nowrap;font-size:12px}
+#chat{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0}
+#chathead{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--line)}#chathead .verdict{font-size:14px;flex:1}
+#talk{overflow:auto;padding:10px 14px;display:flex;flex-direction:column;gap:10px}
+.msg{border-radius:8px;padding:8px 11px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.you{background:var(--panel);align-self:flex-end;max-width:92%}.msg.claude{border:1px solid var(--line)}.msg.info{color:var(--dim);font-size:13px;border:1px dashed var(--line)}
+.msg .quote{white-space:normal;font-size:13px}
+.msg.claude{white-space:normal}.md>:first-child{margin-top:0}.md>:last-child{margin-bottom:0}.md p,.md ul,.md ol,.md pre,.md blockquote{margin:0 0 7px}.md ul,.md ol{padding-left:20px}.md li{margin:2px 0}.md li>ul,.md li>ol{margin:2px 0 0}.md .h{font-weight:600;margin-top:10px}.md code{background:var(--panel);border-radius:4px;padding:0 4px;font-size:.92em}.md pre{background:var(--panel);border-radius:6px;padding:6px 9px;white-space:pre-wrap;font-size:13px}.md blockquote{border-left:3px solid var(--line);padding-left:9px;color:var(--dim)}
+.idea{white-space:normal;margin-top:8px;border-left:3px solid var(--focus);padding:6px 10px;background:var(--panel);border-radius:0 6px 6px 0}
+.idea b{display:block;font-size:12px;color:var(--dim)}.idea p{white-space:pre-wrap}
+#ask{padding:8px 14px 10px;border-top:1px solid var(--line)}#ask textarea{margin:0}#ask .row{margin-top:6px}
+@media(max-width:1000px){body{height:auto}main,.wide main{grid-template-columns:1fr}.grip{display:none}.pane{height:75vh}#mid{display:block}#list{max-height:40vh}#chat{height:80vh}}
+</style></head><body>
+<header id="top"></header>
+<main>
+<section id="mid"><div id="top"><div id="card"></div><div id="decide"></div></div>
+<div id="chat" aria-label="Chat about this citation"><div id="chathead"></div><div id="talk" aria-live="polite"></div>
+<form id="ask"><textarea id="say" rows="3" placeholder="Ask Claude about this citation. Enter sends, Shift+Enter starts a new line." aria-label="Message to Claude"></textarea>
+<div class="row"><button class="main" id="send">Send</button><span class="dim" id="cost">The first question uses about 1–2% of a 5-hour window; follow-ups soon after cost much less.</span></div></form></div>
+<div class="grip" id="g3" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Height of the citation list (double-click to reset)"></div>
+<ul id="list" aria-label="Citations"></ul></section>
+<div class="grip" id="g1" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Width of the side panel"></div>
+<section class="pane" aria-label="Your thesis"><div class="ptop"><b>Your thesis</b><button class="z" data-p="L" data-z="-1" aria-label="Zoom out">−</button><button class="z" data-p="L" data-z="1" aria-label="Zoom in">+</button></div><div class="scroll" id="L" tabindex="0"></div></section>
+<div class="grip" id="g2" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Width of your thesis next to the paper"></div>
+<section class="pane" aria-label="Cited paper"><div class="ptop"><b id="rtitle"></b><input id="find" type="search" placeholder="Search paper  /" aria-label="Search this paper"><span id="hits" class="dim"></span><a id="open" target="_blank">PDF</a><button class="z" data-p="R" data-z="-1" aria-label="Zoom out">−</button><button class="z" data-p="R" data-z="1" aria-label="Zoom in">+</button></div><div class="scroll" id="R" tabindex="0"></div></section>
+</main><div id="mini" aria-label="Current citation"></div><div id="toast" role="status"></div>
+<script src="/web/common.js"></script><script>
+const side = el('button', {id: 'side'}), hide = el('input', {type: 'checkbox', id: 'hide'});
+header('review', aria(side, 'controls', 'mid'), el('span', {id: 'chips'}), el('label', {}, hide, ' Hide reviewed'), el('span', {id: 'prog', className: 'dim'}), el('span', {className: 'gap'}), el('a', {id: 'jobtext', href: page('sources')}));
+const NAMES = {red: 'Contradicted', orange: 'No supporting passage found', yellow: 'Partly supported', purple: 'Read it yourself', green: 'Supported', blue: 'Source credit', grey: 'Not checked'};
+const SHORT = {...NAMES, orange: 'Not found', yellow: 'Partial'};
+const TAGS = {ok: 'OK', fix: 'Fix', hand: 'By hand', keep: 'Kept'};
+const KINDS = {reword: 'Change the wording', source: 'Use a different source', remove_citation: 'Remove the citation', remove_claim: 'Remove the statement'};
+let data, current, passage = 0, lastDone = null, job = null, on = new Set();
+
+// ---------- PDF panes ----------
+class Pane {
+  constructor(id) { this.box = $(id); this.id = id; this.zoom = store('zoom' + id) || 100; this.token = 0; }
+  async load(which, version = '') {
+    if (this.which == which + version) return true;
+    const t = ++this.token;
+    this.which = null;
+    const sizes = await api('pages/' + which);
+    if (t != this.token) return false;
+    this.which = which + version;
+    this.pages = sizes.map(([w, h], i) => {
+      const d = el('div', {className: 'page'});
+      d.size = [w, h]; d.style.aspectRatio = `${w}/${h}`;
+      d.append(el('img', {alt: `Page ${i + 1}`})); d.src = `/api/${encodeURIComponent(name)}/page/${which}/${i + 1}?width=${this.zoom > 130 ? 2200 : 1400}&v=${version}`;
+      return d;
+    });
+    this.box.replaceChildren(...this.pages);
+    this.resize();
+    // load only pages that stay in view for a moment, so a jump does not queue everything it passes
+    this.seen?.disconnect();
+    this.seen = new IntersectionObserver(all => all.forEach(({target: p, isIntersecting: yes}) => {
+      clearTimeout(p.wait);
+      if (yes) p.wait = setTimeout(() => { p.firstChild.src = p.src; this.seen.unobserve(p); }, 60);
+    }), {root: this.box, rootMargin: '300px'});
+    this.pages.forEach(p => this.seen.observe(p));
+    return true;
+  }
+  empty(...content) { this.token++; this.which = null; this.pages = []; this.box.replaceChildren(el('div', {className: 'empty'}, ...content)); }
+  resize() { (this.pages || []).forEach(p => p.style.width = this.zoom + '%'); }
+  step(d) { this.zoom = Math.min(260, Math.max(60, this.zoom + d * 20)); store('zoom' + this.id, this.zoom); this.resize(); this.goto(this.last); }
+  mark(groups) {
+    (this.pages || []).forEach(p => p.querySelectorAll('.mark').forEach(m => m.remove()));
+    for (const {boxes, cls} of groups) for (const {page, rect: [a, b, c, d]} of boxes) {
+      const p = this.pages[page - 1]; if (!p) continue;
+      const [w, h] = p.size, m = el('div', {className: 'mark ' + cls});
+      Object.assign(m.style, {left: a / w * 100 + '%', top: b / h * 100 + '%', width: (c - a) / w * 100 + '%', height: (d - b) / h * 100 + '%'});
+      p.append(m);
+    }
+  }
+  goto(box) {
+    const p = box && this.pages?.[box.page - 1]; if (!p) return;
+    this.last = box;
+    const [w, h] = p.size;
+    this.box.scrollTo({top: p.offsetTop + box.rect[1] / h * p.offsetHeight - this.box.clientHeight * .3,
+      left: p.offsetLeft + (box.rect[0] + box.rect[2]) / 2 / w * p.offsetWidth - this.box.clientWidth / 2});
+  }
+}
+const L = new Pane('L'), R = new Pane('R');
+const keep = () => requestAnimationFrame(() => { L.goto(L.last); R.goto(R.last); });
+
+// ---------- panel widths ----------
+const sizes = store('widths') || {};
+function widths() {
+  const m = document.querySelector('main').style;
+  sizes.side ? m.setProperty('--side', sizes.side + 'px') : m.removeProperty('--side');
+  sizes.a ? (m.setProperty('--a', sizes.a + 'fr'), m.setProperty('--b', (1 - sizes.a) + 'fr')) : (m.removeProperty('--a'), m.removeProperty('--b'));
+  const mid = $('mid').style;
+  sizes.top ? (mid.setProperty('--top', sizes.top + 'fr'), mid.setProperty('--bottom', (1 - sizes.top) + 'fr')) : (mid.removeProperty('--top'), mid.removeProperty('--bottom'));
+  store('widths', sizes);
+}
+function grip(g, set) {
+  const done = () => { g.classList.remove('drag'); document.body.classList.remove('drag'); keep(); };
+  g.onpointerdown = e => { e.preventDefault(); g.setPointerCapture(e.pointerId); g.classList.add('drag'); document.body.classList.add('drag'); };
+  g.onpointermove = e => { if (g.hasPointerCapture(e.pointerId)) { set(e.clientX); widths(); } };
+  g.onpointerup = g.onpointercancel = done;
+  g.onkeydown = e => { const d = {ArrowLeft: -24, ArrowRight: 24}[e.key]; if (d) { e.preventDefault(); set(g.getBoundingClientRect().left + 3 + d); widths(); keep(); } };
+}
+grip($('g1'), x => { const m = document.querySelector('main').getBoundingClientRect(); sizes.side = Math.round(Math.min(Math.max(x - m.left, 260), m.width * .6)); });
+grip($('g2'), x => {
+  const a = $('L').parentElement.getBoundingClientRect(), b = $('R').parentElement.getBoundingClientRect();
+  sizes.a = Math.min(Math.max((x - a.left) / (b.right - a.left), .15), .85);
+});
+$('g1').ondblclick = () => { delete sizes.side; widths(); keep(); };
+// the divider above the list: the list keeps this height whatever happens above it
+{
+  const g = $('g3'), set = y => { const m = $('mid').getBoundingClientRect(); sizes.top = Math.min(Math.max((y - m.top) / m.height, .2), .85); widths(); };
+  g.onpointerdown = e => { e.preventDefault(); g.setPointerCapture(e.pointerId); g.classList.add('drag'); document.body.classList.add('drag'); };
+  g.onpointermove = e => { if (g.hasPointerCapture(e.pointerId)) set(e.clientY); };
+  g.onpointerup = g.onpointercancel = () => { g.classList.remove('drag'); document.body.classList.remove('drag'); };
+  g.onkeydown = e => { const d = {ArrowUp: -24, ArrowDown: 24}[e.key]; if (d) { e.preventDefault(); set(g.getBoundingClientRect().top + 3 + d); } };
+  g.ondblclick = () => { delete sizes.top; widths(); };
+}
+$('g2').ondblclick = () => { delete sizes.a; widths(); keep(); };
+widths();
+
+// ---------- queue ----------
+const reviewed = i => !!i.decision?.decision && !(i.decision.decision == 'keep' && i.verdict);
+const visible = () => data.items.filter(i => (!on.size || on.has(i.colour)) && (!$('hide').checked || !reviewed(i) || i == current));
+function filter(e, c) {
+  if (!c) on.clear();
+  else if (e.ctrlKey || e.metaKey) on.has(c) ? on.delete(c) : on.add(c);
+  else on = on.size == 1 && on.has(c) ? new Set() : new Set([c]);
+  drawTop();
+  const v = visible();
+  if (current && !v.includes(current) && v.length) show(v[0]); else drawList();
+}
+function drawTop() {
+  const chip = (c, text, title) => { const b = aria(el('button', {className: 'chip ' + (c || ''), title}, c && el('span', {className: 'dot'}), text), 'pressed', c ? on.has(c) : !on.size); b.onclick = e => filter(e, c); return b; };
+  $('chips').replaceChildren(chip(null, `All ${data.items.length}`, 'Show every citation'), ' ', ...Object.keys(NAMES).filter(c => data.items.some(i => i.colour == c)).map(c =>
+    chip(c, `${SHORT[c]} ${data.items.filter(i => i.colour == c).length}`, `${NAMES[c]}. Click to see only these, Ctrl+click to add them.`)).flatMap(b => [b, ' ']));
+  $('prog').textContent = `${data.items.filter(reviewed).length} of ${data.items.length} reviewed`;
+}
+function drawList() {
+  const v = visible();
+  $('list').replaceChildren(...v.map(i => {
+    const b = el('button', {className: i.colour, title: i.claim || i.sentence}, el('span', {className: 'dot'}), el('span', {className: 'dim', textContent: `[${i.reference}]`}),
+      el('span', {className: 's', textContent: i.claim || i.sentence}),
+      i.look_closer.length > 0 && !reviewed(i) && el('span', {className: 'warn tag', textContent: 'Look closer'}),
+      i.chat && el('span', {className: 'dim tag', textContent: 'Chat'}),
+      i.was && !reviewed(i) && el('span', {className: 'warn tag', textContent: 'Changed'}),
+      reviewed(i) && el('span', {className: 'dim tag', textContent: TAGS[i.decision.decision]}));
+    if (i == current) aria(b, 'current', true);
+    b.onclick = () => show(i);
+    return el('li', {}, b);
+  }));
+  if (!v.length) $('list').append(el('li', {className: 'empty', textContent: 'Nothing to show with these filters.'}));
+  const row = $('list').querySelector('[aria-current]');
+  if (row) { const l = $('list'), y = row.getBoundingClientRect(), z = l.getBoundingClientRect(); if (y.top < z.top || y.bottom > z.bottom) l.scrollTop += y.top - z.top - 60; }
+}
+function move(d) {
+  const v = visible(), at = v.indexOf(current);
+  const next = v[at < 0 ? 0 : at + d];
+  if (next) show(next); else toast(d > 0 ? 'End of the list.' : 'Start of the list.');
+}
+
+// ---------- one citation ----------
+function headline(i) {
+  const s = data.sources[i.reference];
+  if (i.by_hand) return s.problem && s.pdf ? 'The app cannot read this PDF, decide by hand' : s.unavailable ? 'No PDF available, decide by hand' : 'No PDF yet, not checked';
+  if (i.verdict == 'unverified') return s.scanned ? 'No readable text, read the page yourself' : 'No usable quote, judge it yourself';
+  if (i.stale) return 'Claim changed, not checked yet';
+  if (i.verdict == 'not_found' && i.pages_read) return 'Nothing found in the pages checked';
+  return i.colour == 'blue' ? 'Proper source for this' : NAMES[i.colour];
+}
+const verdict = i => el('div', {className: 'verdict ' + i.colour}, el('span', {className: 'dot'}), headline(i));
+const btn = (text, key, f, d) => { const b = el('button', {}, text, key && el('kbd', {textContent: key})); if (d) b.dataset.d = d; b.onclick = f; return b; };
+function actions(i) {
+  const d = reviewed(i) ? i.decision.decision : null, mark = b => aria(b, 'pressed', b.dataset.d == d);
+  return el('div', {className: 'act'}, ...(i.by_hand ? [mark(btn('Checked it myself', 'Y', () => decide('hand'), 'hand')), mark(btn('Needs fixing', 'N', () => decide('fix'), 'fix')), mark(btn('Keep, not verified', 'K', () => decide('keep'), 'keep'))]
+    : [mark(btn('OK', 'Y', () => decide('ok'), 'ok')), mark(btn('Needs fixing', 'N', () => decide('fix'), 'fix'))]), btn('Skip', 'S', () => move(1)));
+}
+function card() {
+  const i = current, s = data.sources[i.reference];
+  const claim = el('p', {textContent: i.claim || ''});
+  const edit = el('button', {className: 'link', textContent: 'Edit claim'});
+  edit.onclick = () => {
+    const t = el('textarea', {rows: 5, value: i.claim, placeholder: 'Save empty to go back to the original claim'}), save = el('button', {textContent: 'Save claim'});
+    save.onclick = guard(async () => {
+      if (t.value.trim() != i.claim) { await api('claim', {key: i.key, claim: t.value}); toast(t.value.trim() ? 'Claim saved. Check the paper again to update the suggestion.' : 'Back to the original claim.'); }
+      await refresh(i.key);
+    });
+    claim.replaceWith(t); edit.replaceWith(save); t.focus();
+  };
+  const again = el('button', {className: 'link', textContent: 'Check this paper again'});
+  again.onclick = guard(async () => { await api('check', {only: [i.reference], again: true}); poll(); });
+  // the thesis sentence itself is highlighted on the page, so the wording of the claim stays folded
+  const wording = i.claim && el('details', {open: i.stale || !!store('claimOpen')}, el('summary', {textContent: i.edited ? 'Claim being checked (your wording)' : 'Claim being checked'}), claim, edit, i.stale && el('span', {}, ' ', again));
+  if (wording) wording.firstChild.onclick = () => store('claimOpen', !wording.open);
+  $('card').replaceChildren(el('div', {},
+    verdict(i),
+    i.reason && el('p', {textContent: (i.verdict == 'unverified' ? 'Unconfirmed: ' : '') + i.reason}),
+    i.by_hand && el('p', {className: 'dim', textContent: s.problem || (s.unavailable ? 'You said you cannot get this source. If you checked the passage in a printed copy, choose "Checked it myself" and write where in the note.' : 'Add its PDF under Sources, or say there that you cannot get it.')}),
+    !i.by_hand && s.problem && el('p', {className: 'warn', textContent: 'About this PDF: ' + s.problem}),
+    i.pages_read && el('p', {className: 'dim'}, `Read: pages ${i.pages_read} of ${s.pages}. `, el('a', {href: page('sources'), textContent: 'Choose other pages'})),
+    ...i.look_closer.map(f => el('p', {className: 'warn', textContent: 'Look closer: ' + f})),
+    i.changed && el('p', {className: 'warn', textContent: 'The claim changed after your decision.'}),
+    i.outdated && el('p', {className: 'warn', textContent: 'You kept this without a check, but it has been checked since. Decide again.'}),
+    i.was && el('div', {className: 'same'}, el('p', {className: 'warn', textContent: {applied: 'Changed as you agreed. Check it again to confirm.', different: 'Changed, but not as you agreed.'}[i.was.fix_status] || 'Changed since the last version.'}),
+      el('p', {className: 'dim', textContent: `Before (p. ${i.was.page}): ${i.was.sentence}`}),
+      i.was.decision && el('p', {className: 'dim', textContent: `Your decision then: ${TAGS[i.was.decision]}${i.was.fix?.kind ? ', ' + KINDS[i.was.fix.kind] : ''}${i.was.note ? '. Note: ' + i.was.note : ''}`})),
+    i.nearby && !reviewed(i) && el('p', {className: 'dim', textContent: 'This sentence is unchanged, but the text around it changed since the last version.'}),
+    i.evidence.length > 0 && el('h2', {}, s.scanned ? 'Pages to read' : 'Passages in the paper', i.evidence.length > 1 && el('kbd', {textContent: 'Space'})),
+    ...i.evidence.map((e, n) => { const b = aria(el('button', {className: 'quote', title: e.quote}, el('span', {className: 'q'}, el('span', {className: 'dim', textContent: `p. ${e.page}  `}), e.quote)), 'current', n == passage); b.onclick = () => pass(n); return b; }),
+    wording));
+  $('card').scrollTop = 0;
+  decideBox();
+  $('mini').replaceChildren(verdict(i), el('span', {className: 's', title: i.reason || i.sentence, textContent: i.reason || i.sentence}), actions(i));
+  $('rtitle').textContent = `[${i.reference}] ${s.title}`; $('rtitle').title = s.title;
+}
+function decideBox() {
+  const i = current, d = i.decision || {};
+  const note = el('textarea', {id: 'note', rows: 2, placeholder: i.by_hand ? 'Where you checked it, for example: library copy, p. 112 (M)' : 'Note (M)', value: d.note || ''});
+  aria(note, 'label', 'Note');
+  note.onchange = guard(() => save(i, {note: note.value}));
+  const talk = btn(i.chat ? 'Continue the chat' : 'Discuss with Claude', 'C', () => chatting(true));
+  const inChat = document.body.classList.contains('chatting');
+  // in the chat, say what comes next once there is a decision
+  const after = inChat && el('div', {className: 'next-step'},
+    reviewed(i) ? el('span', {className: 'dim', textContent: 'Saved: ' + {ok: 'OK', fix: 'Needs fixing', hand: 'Checked by hand', keep: 'Kept, not verified'}[d.decision] + '.'}) : '',
+    reviewed(i) ? btn('Next issue', 'J', nextIssue) : '', btn('Back to the list', 'Esc', () => chatting(false)));
+  $('decide').replaceChildren(actions(i), after || '', d.decision == 'fix' && reviewed(i) ? fixBox(i) : '',
+    el('details', {id: 'notebox', open: !!d.note || i.by_hand}, el('summary', {}, 'Note', el('kbd', {textContent: 'M'})), note),
+    inChat ? '' : el('div', {className: 'row', style: 'margin-top:8px'}, talk));
+}
+
+// ---------- what to fix ----------
+const tidy = t => t.replace(/\s+([.,;:])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+function fixBox(i) {
+  const f = i.decision.fix || {}, kind = el('select', {id: 'kind'}, el('option', {value: '', textContent: 'Not decided yet'}), ...Object.entries(KINDS).map(([k, t]) => el('option', {value: k, textContent: t, selected: f.kind == k})));
+  const sentence = el('textarea', {rows: 4, value: f.sentence || '', placeholder: 'The new sentence, as it should be in the thesis'});
+  const needs = el('textarea', {rows: 2, value: f.needs || '', placeholder: 'What the new source has to show'});
+  aria(kind, 'label', 'What to do'); aria(sentence, 'label', 'New sentence'); aria(needs, 'label', 'What the new source has to show');
+  const others = data.items.filter(x => x != i && x.page == i.page && x.sentence == i.sentence && x.decision?.fix?.sentence && x.decision.fix.sentence != sentence.value);
+  const same = el('div', {}, ...others.map(x => el('div', {className: 'same'}, el('p', {className: 'dim', textContent: `[${x.reference}] in the same sentence has this new sentence:`}), el('p', {textContent: x.decision.fix.sentence}),
+    btn('Use the same', null, () => { sentence.value = x.decision.fix.sentence; keepFix(); }))));
+  const parts = () => { const k = kind.value; sentence.parentElement.hidden = !['reword', 'remove_citation'].includes(k) && !sentence.value; needs.parentElement.hidden = k != 'source' && !needs.value; same.hidden = sentence.parentElement.hidden; };
+  let timer;
+  const keepFix = guard(async () => { clearTimeout(timer); parts(); const fix = {kind: kind.value || null, sentence: sentence.value, needs: needs.value}; if (JSON.stringify(fix) != JSON.stringify({kind: f.kind || null, sentence: f.sentence || '', needs: f.needs || ''})) { await save(i, {fix}); Object.assign(f, fix); } });
+  kind.onchange = () => {
+    if (!sentence.value && kind.value == 'reword') sentence.value = i.sentence;
+    if (!sentence.value && kind.value == 'remove_citation') sentence.value = tidy(i.sentence.replace(i.marker, ''));
+    keepFix();
+  };
+  sentence.oninput = needs.oninput = () => { clearTimeout(timer); timer = setTimeout(keepFix, 900); };
+  sentence.onchange = needs.onchange = keepFix;
+  const box = el('div', {id: 'fix'}, el('label', {}, 'What to do', kind), el('div', {}, el('label', {}, 'New sentence', sentence)), same, el('div', {}, el('label', {}, 'What the new source has to show', needs)),
+    el('p', {className: 'dim', textContent: 'Saved as you type. It all goes into the report.'}));
+  parts();
+  return box;
+}
+
+function pass(n) {
+  if (!current.evidence.length) return;
+  passage = (n + current.evidence.length) % current.evidence.length;
+  document.querySelectorAll('#card .quote').forEach((b, k) => aria(b, 'current', k == passage));
+  R.mark(current.evidence.map((e, k) => ({boxes: e.boxes, cls: k == passage ? 'on' : ''})));
+  const e = current.evidence[passage];
+  R.goto(e.boxes[0] || {page: e.page, rect: [0, 0, 0, 0]});
+}
+const show = guard(async i => {
+  if (current != i) $('top').scrollTop = 0;
+  current = i; passage = 0; hits = []; $('find').value = ''; $('hits').textContent = '';
+  card(); drawList(); store('at-' + name, i.key);
+  if (document.body.classList.contains('chatting')) loadChat();
+  const s = data.sources[i.reference];
+  $('open').hidden = $('find').hidden = !s.pdf;
+  const left = L.load('thesis', data.thesis).then(ok => { if (ok && current == i) { L.mark([{boxes: i.sentence_boxes, cls: ''}, {boxes: i.marker_boxes, cls: 'cite'}]); L.goto(i.marker_boxes[0]); } });
+  if (s.pdf) {
+    $('open').href = `/api/${encodeURIComponent(name)}/pdf/${i.reference}`;
+    if (await R.load(i.reference, s.pdf) && current == i) { R.mark([]); i.evidence.length ? pass(0) : R.box.scrollTo(0, 0); }
+  } else {
+    const url = s.doi ? 'https://doi.org/' + s.doi : /^https?:/.test(s.url || '') ? s.url : 'https://www.google.com/search?q=' + encodeURIComponent(s.title);
+    R.empty(el('p', {textContent: s.unavailable ? 'You marked this source as one you cannot get.' : s.manual ? 'This is a book or web page without a PDF here.' : 'This paper is not in your folder yet.'}),
+      el('p', {}, el('a', {href: url, target: '_blank', rel: 'noreferrer', textContent: s.doi ? 'Open ' + s.doi : 'Find it'})),
+      el('p', {}, el('a', {href: page('sources'), textContent: 'Add its PDF or web page under Sources'})));
+  }
+  await left;
+});
+async function save(i, patch) {
+  const d = {decision: i.decision?.decision || null, note: i.decision?.note || '', fix: i.decision?.fix || null, ...patch};
+  i.decision = await api('decision', {key: i.key, ...d, claim: i.claim, verdict: i.verdict});
+  i.changed = false; drawTop(); drawList();
+}
+const decide = guard(async d => {
+  const i = current, before = {decision: i.decision?.decision || null, note: i.decision?.note || '', fix: i.decision?.fix || null}, note = $('note').value;
+  if (reviewed(i) && before.decision == d) { await save(i, {decision: null, note}); card(); return; }
+  if (d == 'hand' && !note.trim()) { $('notebox').open = true; $('note').focus(); return toast('Write in the note where you checked it, then choose "Checked it myself" again.'); }
+  await save(i, {decision: d, note});
+  lastDone = {i, before};
+  if (d == 'fix') { card(); return toast('Marked as needs fixing. Say what to do if you know it, or press S for the next one. Z undoes.'); }
+  toast(`Marked as ${{ok: 'OK', hand: 'checked by you', keep: 'kept without verification'}[d]}. Press Z to undo.`);
+  const v = visible(), rest = [...v.slice(v.indexOf(i) + 1), ...v.slice(0, v.indexOf(i))], next = rest.find(x => !reviewed(x));
+  if (next) show(next); else { card(); toast('Everything in this list is reviewed. Press Z to undo the last one.'); }
+});
+const undo = guard(async () => {
+  if (!lastDone) return;
+  const {i, before} = lastDone; lastDone = null;
+  await save(i, before); show(i); toast('Undone.');
+});
+
+// ---------- chat ----------
+let talkTimer, shownQuote = null;
+// the next citation in this view that still has no decision, after this one
+let wrapUp = null, wrapFlush = null;
+const nextIssue = guard(async () => {
+  if (wrapFlush) await wrapFlush();
+  const v = visible(), at = v.indexOf(current), order = [...v.slice(at + 1), ...v.slice(0, Math.max(at, 0))];
+  const next = order.find(i => !reviewed(i));
+  chatting(false);
+  if (next) show(next); else toast('Every citation in this view has a decision. The Report tab lists all fixes.', 6000);
+});
+const nextFromChat = () => nextIssue();
+function chatting(open) {
+  if (!open && wrapFlush) wrapFlush();
+  wrapUp = null; wrapFlush = null; document.body.classList.remove('wrapping');
+  document.body.classList.toggle('chatting', open);
+  if (open) { panel(true); loadChat(); } else { clearTimeout(talkTimer); card(); }
+  decideBox();
+}
+const loadChat = guard(async () => {
+  clearTimeout(talkTimer);
+  const i = current, c = await api('chat/' + i.key);
+  if (current != i || !document.body.classList.contains('chatting')) return;
+  drawChat(i, c);
+  if (c.busy) talkTimer = setTimeout(loadChat, 1500);
+  else if (c.messages.length && !i.chat) { i.chat = true; drawList(); }
+});
+function quoteButton(q) {
+  const b = el('button', {className: 'quote', title: q.quote}, el('span', {className: 'q'}, el('span', {className: 'dim', textContent: `p. ${q.page}  `}), q.quote),
+    q.match == null && el('span', {className: 'bad', textContent: ' Not found in the PDF, do not rely on it.'}), q.match == 'unchecked' && el('span', {className: 'warn', textContent: ' Cannot be verified: read the page.'}));
+  b.onclick = () => { shownQuote = q; R.mark([{boxes: q.boxes, cls: 'on'}]); R.goto(q.boxes[0] || {page: q.page, rect: [0, 0, 0, 0]}); };
+  return b;
+}
+function idea(i, s) {
+  if (!s) return '';
+  const d = reviewed(i) ? i.decision : {}, f = d.fix || {};
+  const taken = s.kind == 'ok' ? ['ok', 'hand'].includes(d.decision)
+    : d.decision == 'fix' && f.kind == s.kind && (f.sentence || '') == (s.sentence || '') && (f.needs || '') == (s.needs || '');
+  const use = taken ? el('button', {disabled: true, textContent: s.kind == 'ok' ? '\u2713 Marked as OK' : '\u2713 Saved as the fix'})
+    : btn(s.kind == 'ok' ? 'Mark as OK' : 'Use this', null, guard(async () => {
+      if (s.kind == 'ok') { await save(i, {decision: i.by_hand ? 'hand' : 'ok'}); }
+      else await save(i, {decision: 'fix', fix: {kind: s.kind, sentence: s.sentence, needs: s.needs}});
+      wrapUp = i.key; decideBox(); loadChat();
+    }));
+  return el('div', {className: 'idea'}, el('b', {textContent: s.kind == 'ok' ? 'Suggestion: keep it as it is' : 'Suggestion: ' + KINDS[s.kind]}),
+    s.sentence && el('p', {textContent: s.sentence}), s.needs && el('p', {textContent: 'The new source has to show: ' + s.needs}), el('div', {className: 'row', style: 'margin-top:6px'}, use));
+}
+function drawChat(i, c) {
+  const wrapping = wrapUp == i.key && !c.busy;
+  document.body.classList.toggle('wrapping', wrapping);
+  if (wrapping) return drawWrap(i);
+  const back = btn('\u2190 Back to the list', 'Esc', () => chatting(false)), over = el('button', {className: 'link', textContent: 'Start over'});
+  over.onclick = guard(async () => { await api('chat-clear', {key: i.key}); i.chat = false; drawList(); loadChat(); });
+  $('chathead').replaceChildren(verdict(i), c.messages.length && !c.busy ? over : '', back);
+  const first = el('div', {className: 'msg info'}, i.reason ? 'The check said: ' + i.reason : 'This citation has not been checked by the app.',
+    el('br'), 'Claude sees your sentence with the text around it, this result, your note and ' + (data.sources[i.reference].pdf ? 'the paper.' : 'no copy of the paper.'));
+  const msgs = c.messages.map(m => m.role == 'you' ? el('div', {className: 'msg you', textContent: m.text})
+    : el('div', {className: 'msg claude'}, markdown(m.text), ...m.quotes.map(quoteButton), idea(i, m.suggestion)));
+  const state = c.busy ? el('div', {className: 'msg info', textContent: 'Claude is reading and answering. This takes 10 to 60 seconds.'})
+    : c.error || c.unanswered ? el('div', {className: 'msg info'}, el('span', {className: 'bad', textContent: c.error || 'Your last message has no answer yet.'}), ' ', btn('Try again', null, () => sendChat(''))) : '';
+  const at = $('talk'), bottom = at.scrollHeight - at.scrollTop - at.clientHeight < 40 || at.dataset.key != i.key;
+  at.replaceChildren(first, ...msgs, state); at.dataset.key = i.key;
+  if (bottom) at.scrollTop = at.scrollHeight;
+  $('send').disabled = c.busy;
+}
+// Claude writes Markdown: show lists, bold and so on. Built from elements, never from raw HTML.
+function mdInline(text) {
+  const out = [], re = /`([^`\n]+)`|\*\*(?=\S)(.+?)\*\*|__(?=\S)(.+?)__|(?<![\w*])\*(?=[^\s*])(.+?)\*(?![\w*])|(?<![\w_])_(?=[^\s_])(.+?)_(?![\w_])/g;
+  let at = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > at) out.push(text.slice(at, m.index));
+    out.push(m[1] != null ? el('code', {textContent: m[1]}) : el(m[2] != null || m[3] != null ? 'strong' : 'em', {}, ...mdInline(m[2] ?? m[3] ?? m[4] ?? m[5])));
+    at = re.lastIndex;
+  }
+  if (at < text.length) out.push(text.slice(at));
+  return out;
+}
+function markdown(text) {
+  const lines = String(text || '').replace(/\r/g, '').split('\n'), out = [];
+  let para = null, lists = [];   // lists: open lists, outermost first, each {node, indent, last}
+  const endPara = () => { para = null; };
+  const endLists = () => { lists = []; };
+  for (let n = 0; n < lines.length; n++) {
+    const line = lines[n];
+    if (/^\s*```/.test(line)) {          // code block
+      endPara(); endLists();
+      const code = [];
+      while (++n < lines.length && !/^\s*```/.test(lines[n])) code.push(lines[n]);
+      out.push(el('pre', {textContent: code.join('\n')}));
+      continue;
+    }
+    if (!line.trim()) { endPara(); continue; }
+    const item = line.match(/^(\s*)([-*+]|\d{1,3}[.)])\s+(.*)$/);
+    if (item && !/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+      endPara();
+      const indent = item[1].replace(/\t/g, '  ').length, kind = /\d/.test(item[2]) ? 'ol' : 'ul';
+      while (lists.length && (indent < lists.at(-1).indent || (indent == lists.at(-1).indent && lists.at(-1).node.tagName.toLowerCase() != kind))) lists.pop();
+      let list = lists.at(-1);
+      if (!list || indent > list.indent) {
+        const node = el(kind, kind == 'ol' && parseInt(item[2]) != 1 ? {start: parseInt(item[2])} : {});
+        if (list && list.last) list.last.append(node); else { endLists(); out.push(node); }
+        list = {node, indent, last: null}; lists.push(list);
+      }
+      list.last = el('li', {}, ...mdInline(item[3])); list.node.append(list.last);
+      continue;
+    }
+    if (lists.length && /^\s+\S/.test(line) && !para) { lists.at(-1).last.append(' ', ...mdInline(line.trim())); continue; }
+    endLists();
+    const head = line.match(/^\s*#{1,6}\s+(.*?)\s*#*\s*$/);
+    if (head) { endPara(); out.push(el('p', {className: 'h'}, ...mdInline(head[1]))); continue; }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { endPara(); out.push(el('hr')); continue; }
+    const quote = line.match(/^\s*>\s?(.*)$/);
+    if (quote) {
+      const last = out.at(-1);
+      if (para && last && last.tagName == 'BLOCKQUOTE') para.append(el('br'), ...mdInline(quote[1]));
+      else { para = el('p', {}, ...mdInline(quote[1])); out.push(el('blockquote', {}, para)); }
+      continue;
+    }
+    if (para && para.parentNode == null && out.at(-1) == para) para.append(el('br'), ...mdInline(line));
+    else { para = el('p', {}, ...mdInline(line)); out.push(para); }
+  }
+  return el('div', {className: 'md'}, ...out);
+}
+// after "Use this": what was wrong, what will change, a note, and on to the next issue
+function drawWrap(i) {
+  const d = i.decision || {}, f = d.fix || {};
+  const box = (value, placeholder, rows = 3) => { const t = el('textarea', {rows, value: value || '', placeholder}); t.oninput = later; return t; };
+  const sentence = d.decision == 'fix' && ['reword', 'remove_citation'].includes(f.kind) ? box(f.sentence, 'The new sentence, as it should be in the thesis', 4) : null;
+  const needs = d.decision == 'fix' && f.kind == 'source' ? box(f.needs, 'What the new source has to show', 2) : null;
+  const note = box(d.note, 'Anything to remember when you edit the thesis (optional). Ctrl+Enter goes to the next issue.', 3);
+  aria(note, 'label', 'Your note');
+  let timer = null;
+  function later() { clearTimeout(timer); timer = setTimeout(wrapFlush, 700); }
+  wrapFlush = async () => {
+    clearTimeout(timer);
+    const patch = {note: note.value};
+    if (sentence) patch.fix = {...i.decision.fix, sentence: sentence.value};
+    if (needs) patch.fix = {...i.decision.fix, needs: needs.value};
+    const now = i.decision || {};
+    if (patch.note == (now.note || '') && (!patch.fix || JSON.stringify(patch.fix) == JSON.stringify(now.fix))) return;
+    await save(i, patch);
+    if (current == i) decideBox();  // the hidden decision panel keeps the same note, so Y or N cannot overwrite it
+  };
+  note.onkeydown = e => { if (e.key == 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); nextIssue(); } };
+  const left = visible().filter(x => !reviewed(x) && x != i).length;
+  const go = el('button', {className: 'main'}, 'Next issue', el('kbd', {textContent: 'J'}));
+  go.onclick = nextIssue;
+  const chat = btn('Back to the chat', null, () => { wrapFlush(); wrapUp = null; decideBox(); loadChat(); });
+  const back = btn('\u2190 Back to the list', 'Esc', () => chatting(false));
+  const fixText = d.decision == 'fix' ? KINDS[f.kind] || 'Not decided yet' : 'Keep it as it is';
+  $('chathead').replaceChildren(verdict(i), back);
+  $('talk').replaceChildren(el('div', {className: 'sum'},
+    el('div', {className: 'saved', textContent: '\u2713 Saved' + (d.decision == 'fix' ? ' as needs fixing' : ' as OK')}),
+    el('h3', {textContent: 'The problem'}), el('p', {}, el('b', {textContent: (NAMES[i.colour] || '') + '. '}), i.reason || 'The app has not checked this citation.'),
+    el('h3', {textContent: 'The fix: ' + fixText}),
+    sentence || needs || (f.kind == 'remove_claim' ? el('p', {textContent: 'Remove this statement from the thesis: ' + i.sentence}) : ''),
+    el('h3', {textContent: 'Your note'}), note,
+    el('div', {className: 'go'}, go, chat),
+    el('p', {className: 'dim', style: 'margin-top:8px', textContent: left ? `${plural(left, 'citation')} in this view still without a decision.` : 'This was the last citation in this view without a decision.'})));
+  $('talk').scrollTop = 0;
+  setTimeout(() => note.focus(), 50);
+}
+const sendChat = guard(async text => {
+  const i = current;
+  if (text === undefined) { text = $('say').value.trim(); if (!text) return; }
+  $('send').disabled = true;
+  try { await api('chat', {key: i.key, text}); if (text) $('say').value = ''; } finally { $('send').disabled = false; }
+  if (current == i) loadChat();
+});
+$('ask').onsubmit = e => { e.preventDefault(); sendChat(); };
+$('say').onkeydown = e => { if (e.key == 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendChat(); } };
+
+// ---------- search in the paper ----------
+let hits = [], hit = 0, asked = '';
+const find = guard(async back => {
+  const q = $('find').value.trim(), i = current;
+  if (!q) { hits = []; $('hits').textContent = ''; pass(passage); return; }
+  if (q != asked || !hits.length) { const h = await api(`search/${i.reference}?q=${encodeURIComponent(q)}`); if (current != i) return; hits = h; asked = q; hit = 0; }
+  else hit = (hit + (back ? -1 : 1) + hits.length) % hits.length;
+  $('hits').textContent = hits.length ? `${hit + 1}/${hits.length}` : 'None';
+  R.mark(hits.map((h, k) => ({boxes: h.boxes, cls: k == hit ? 'hit on' : 'hit'})));
+  if (hits.length) R.goto(hits[hit].boxes[0]);
+});
+$('find').onkeydown = e => { if (e.key == 'Enter') find(e.shiftKey); if (e.key == 'Escape') { e.target.value = ''; find(); e.target.blur(); } };
+
+// ---------- an analysis running in the background ----------
+const poll = guard(async () => {
+  const j = await api('check'), n = x => x ? x.papers.filter(p => p.state == 'done').length : 0, news = job && (n(j) != n(job) || j.active != job.active);
+  job = j; $('jobtext').textContent = jobText(j);
+  if (news) {  // add new results without pulling the user away from what they are reading
+    const old = current, seen = JSON.stringify([old?.verdict, old?.claim, old?.evidence]), typing = /TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+    data = await api('review'); drawTop();
+    const now = data.items.find(i => i.key == old?.key);
+    if (!now) await refresh(); else if (!typing && JSON.stringify([now.verdict, now.claim, now.evidence]) != seen) await show(now); else { current = now; drawList(); }
+  }
+  if (j.active) setTimeout(poll, 2000);
+});
+
+// ---------- side panel ----------
+function panel(show = document.body.classList.contains('wide')) {
+  document.body.classList.toggle('wide', !show);
+  store('panel', show);
+  $('side').replaceChildren(show ? 'Hide panel' : 'Show panel', el('kbd', {textContent: 'H'}));
+  aria($('side'), 'expanded', show);
+  if (current) keep();
+}
+$('side').onclick = () => panel();
+panel(store('panel') !== false);
+
+// ---------- start ----------
+async function refresh(key) {
+  data = await api('review');
+  drawTop();
+  const i = data.items.find(x => x.key == key) || visible().find(x => !reviewed(x)) || visible()[0];
+  if (i) await show(i); else { current = null; drawList(); $('decide').replaceChildren(); $('mini').replaceChildren(); $('card').replaceChildren(el('p', {textContent: 'No citations to show.'})); }
+}
+$('hide').onchange = () => drawList();
+document.querySelectorAll('.z').forEach(b => b.onclick = () => (b.dataset.p == 'L' ? L : R).step(+b.dataset.z));
+document.onkeydown = e => {
+  if (e.ctrlKey || e.altKey || e.metaKey || !current) return;
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.target.type != 'checkbox') { if (e.key == 'Escape') e.target.blur(); return; }
+  const hand = current.by_hand, chat = document.body.classList.contains('chatting');
+  const k = {y: () => decide(hand ? 'hand' : 'ok'), n: () => decide('fix'), k: hand ? () => decide('keep') : () => move(-1), s: chat ? nextFromChat : () => move(1), j: chat ? nextFromChat : () => move(1), z: undo,
+    c: () => chatting(!chat), escape: chat ? () => chatting(false) : null, ' ': () => pass(passage + (e.shiftKey ? -1 : 1)), m: () => { panel(true); $('notebox').open = true; $('note').focus(); },
+    h: () => panel(), '/': () => !$('find').hidden && $('find').focus()}[e.key.toLowerCase()];
+  if (k && !(e.repeat && 'ynk'.includes(e.key.toLowerCase()))) { e.preventDefault(); k(); }
+};
+async function fromAddress() {  // review#k-<key> opens that citation, review#12 the first one of source [12]
+  const want = decodeURIComponent(location.hash.slice(1));
+  const first = want && data.items.find(i => want.startsWith('k-') ? i.key == want.slice(2) : i.reference == +want);
+  if (first) { if (on.size && !on.has(first.colour)) { on.clear(); drawTop(); } await show(first); }
+}
+guard(async () => {
+  try { await refresh(store('at-' + name)); } catch (e) { if (e.status == 409) return location.replace(page('thesis')); throw e; }
+  await fromAddress();
+  window.addEventListener('hashchange', guard(fromAddress));
+  poll();
+})();
+</script></body></html>

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thesis</title><link rel="stylesheet" href="/web/common.css">
+<style>
+.facts{display:flex;flex-wrap:wrap;gap:6px 34px;margin:14px 0}.facts b{font-size:22px;display:block;line-height:1.25}
+.check{border-bottom:1px solid var(--line);padding:9px 0}.check summary{font-weight:600}.check ul{margin:8px 0;padding:0;list-style:none}
+.check li{display:grid;grid-template-columns:minmax(70px,auto) 1fr;gap:12px;padding:4px 0}.check li span{overflow-wrap:anywhere}
+.status{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0}.status li{list-style:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}@media(max-width:700px){.two{grid-template-columns:1fr}}
+.next{display:inline-block;margin:14px 0;padding:8px 16px;border-radius:6px;background:var(--focus);color:var(--bg);font-weight:600;text-decoration:none}
+</style></head><body><header id="top"></header><main class="wrap" id="main"></main><div id="toast" role="status"></div>
+<script src="/web/common.js"></script><script>
+header('thesis');
+function box(title, text, accept, take, stay) {
+  const d = el('label', {className: 'drop'}, el('input', {type: 'file', accept}), el('b', {textContent: title}), el('br'), text);
+  dropArea(d, guard(async ([f]) => { toast('Uploading'); await take(f); $('toast').textContent = ''; if (stay) d.querySelector('b').textContent = f.name; else load(); }));
+  return d;
+}
+const bibBox = title => box(title, 'Titles, authors and DOIs become more accurate, and the file itself is checked. Best added before you analyse papers.', '.bib', f => {
+  if (!/\.bib$/i.test(f.name)) throw new Error('Choose a .bib file.');
+  return send(at('bib'), f, 'application/x-bibtex');
+});
+const again = text => { const b = el('button', {textContent: text}); b.onclick = guard(async () => { await api('prepare', {}); load(); }); return b; };
+const warn = text => el('p', {className: 'warn', textContent: text});
+const load = guard(async () => {
+  const t = await api('thesis'), j = t.job;
+  const out = [el('h1', {textContent: name}), el('p', {className: 'dim'}, el('a', {href: at('pdf/thesis'), target: '_blank', textContent: t.pdf}), t.bib ? ` with ${t.bib}` : t.latex ? ' with its LaTeX files' : '')];
+  if (j.kind == 'prepare' && j.active) {
+    const last = j.log.at(-1) || 'Starting', m = last.match(/(\d+) of (\d+)$/);
+    out.push(el('div', {className: 'card'}, el('p', {textContent: last, role: 'status'}), el('div', {className: 'bar'}, el('i', {style: `width:${m ? 10 + 85 * m[1] / m[2] : 6}%`})), el('p', {className: 'dim', textContent: 'This usually takes a minute or two.'})));
+    setTimeout(load, 1000);
+  } else if (!t.ready) {
+    out.push(el('div', {className: 'card'}, el('p', {className: 'bad', textContent: j.error || 'This thesis has not been read yet.'}), again(j.error ? 'Try again' : 'Read the thesis')),
+      box('Upload another PDF', 'Drop it here or click to choose', '.pdf', f => send(at('thesis'), f, 'application/pdf')));
+  } else {
+    if (j.kind == 'prepare' && j.error) out.push(el('p', {className: 'bad', textContent: 'The last attempt failed: ' + j.error}));
+    const fact = (n, text) => el('div', {}, el('b', {textContent: n}), text);
+    out.push(el('div', {className: 'facts'}, fact(t.pages, 'pages'), fact(t.references, 'sources'), fact(t.citations, 'citations'), fact(t.with_doi, 'sources with a DOI')));
+    if (t.method == 'markers') out.push(warn('This PDF has no clickable citations, so they were found by their printed numbers, like [12]. Compare the number of citations with what you expect.'));
+    if (t.unplaced) out.push(warn(`${plural(t.unplaced, 'citation link')} could not be matched to the text and will not be checked.`));
+    if (t.uncited.length) out.push(warn(`Listed, but no citation found in the text: ${t.uncited.map(n => `[${n}]`).join(', ')}`));
+    if (t.lookup_errors) out.push(el('p', {className: 'warn'}, `${plural(t.lookup_errors, 'source')} could not be looked up online. `, again('Look up again')));
+    out.push(el('a', {className: 'next', href: page('sources'), textContent: 'Continue to the sources'}));
+    out.push(el('h2', {textContent: t.bib || t.latex ? 'Bibliography check' : 'Source check'}), el('p', {className: 'dim', textContent: t.checks.length ? 'These are only warnings. Nothing here stops you from continuing.' : 'No problems found.'}));
+    out.push(...t.checks.map(c => el('details', {className: 'check'}, el('summary', {textContent: `${c.title} (${c.items.length})`}),
+      el('ul', {}, ...c.items.map(i => el('li', {}, el('span', {className: 'dim', textContent: i.id}), el('span', {textContent: i.text})))))));
+    if (!t.latex && t.version.number == 1) out.push(el('h2', {textContent: 'Bibliography file'}), bibBox(t.bib ? 'Replace the .bib file' : 'Add your .bib file (optional)'));
+    if (t.version.number > 1) out.push(...changes(t.version));
+    out.push(...upload(t));
+  }
+  $('main').replaceChildren(...out);
+});
+// ---------- a new version ----------
+const STATUS = {applied: ['green', 'Applied as agreed'], different: ['orange', 'Changed, but not as agreed'], open: ['red', 'Not changed yet']};
+const go = key => el('a', {href: page('review') + '#k-' + key, textContent: 'Open'});
+function changes(v) {
+  const n = (x, text) => el('div', {}, el('b', {textContent: x}), text);
+  const undo = el('button', {textContent: `Go back to version ${v.number - 1}`});
+  undo.onclick = guard(async () => { if (!confirm(`Go back to version ${v.number - 1}? Your decisions stay saved.`)) return; await api('undo-version', {}); load(); });
+  const fixes = v.fixes;
+  return [el('h2', {textContent: `Version ${v.number}`}),
+    el('p', {className: 'dim', textContent: `Read on ${new Date(v.when).toLocaleString()} from ${v.pdf}. The previous one was ${v.previous_pdf}.`}),
+    el('div', {className: 'facts'}, n(v.same, 'citations unchanged'), n(v.changed, 'changed'), n(v.new, 'new'), n(v.removed, 'removed')),
+    el('p', {className: 'dim', textContent: 'Unchanged citations keep their result and your decision, even if their numbers changed. Changed and new ones are "Not checked" until you analyse their papers again under Sources.'}),
+    v.renumbered > 0 && el('p', {textContent: `${plural(v.renumbered, 'source has', 'sources have')} a new number. Their PDFs and results moved with them.`}),
+    v.sources_new.length > 0 && el('p', {className: 'warn', textContent: `New sources: ${v.sources_new.map(x => `[${x}]`).join(', ')}. Add their PDFs under Sources.`}),
+    v.sources_gone.length > 0 && el('p', {className: 'dim', textContent: `${plural(v.sources_gone.length, 'source is', 'sources are')} no longer cited. Their PDFs are kept.`}),
+    fixes.length > 0 && el('details', {className: 'check', open: true}, el('summary', {textContent: `Your fixes from the last version (${fixes.length})`}),
+      el('ul', {}, ...fixes.map(f => { const [c, text] = STATUS[f.status]; return el('li', {}, el('span', {className: 'st ' + c}, el('span', {className: 'chip ' + c}, el('span', {className: 'dot'}), text)),
+        el('span', {}, `p. ${f.page}, [${f.reference}]: ${f.sentence} `, f.now ? go(f.now) : '')); }))),
+    v.nearby.length > 0 && el('p', {className: 'dim'}, `${plural(v.nearby.length, 'unchanged sentence has', 'unchanged sentences have')} new text around them. Their results were kept; have a look if the meaning depends on it. `, ...v.nearby.slice(0, 20).flatMap(k => [go(k), ' '])),
+    v.removed_list.length > 0 && el('details', {className: 'check'}, el('summary', {textContent: `Citations that are gone (${v.removed_list.length})`}),
+      el('ul', {}, ...v.removed_list.map(c => el('li', {}, el('span', {className: 'dim', textContent: `p. ${c.page} [${c.reference}]`}), el('span', {textContent: c.sentence + (c.decided ? ' (you had decided this one)' : '')}))))),
+    el('p', {}, undo)].filter(Boolean);
+}
+function upload(t) {
+  let pdf = null, bib = null;
+  const state = el('p', {className: 'dim', role: 'status'}), start = el('button', {className: 'main', textContent: 'Read the new version', disabled: true});
+  const pick = (title, accept, what) => box(title, 'Drop it here or click to choose', accept, async f => {
+    if (!new RegExp(`\\.${what}$`, 'i').test(f.name)) throw new Error(`Choose a .${what} file.`);
+    const got = await send(at('incoming'), f, what == 'pdf' ? 'application/pdf' : 'application/x-bibtex');
+    if (what == 'pdf') pdf = got.file; else bib = got.file;
+    state.textContent = [pdf && `PDF: ${pdf}`, bib && `.bib: ${bib}`].filter(Boolean).join('   ');
+    start.disabled = !pdf;
+  }, true);
+  start.onclick = guard(async () => { start.disabled = true; await api('version', {pdf, bib}); load(); });
+  return [el('h2', {textContent: 'Upload a new version'}),
+    el('p', {className: 'dim', textContent: 'After editing your thesis, upload its new PDF here. Sources, PDFs, results and decisions that still apply are kept, also when the numbering changes. The current version is kept and you can go back to it.'}),
+    el('div', {className: 'two'}, pick('New thesis PDF', '.pdf', 'pdf'), (t.bib || t.latex) ? pick('Its .bib file, if it changed (optional)', '.bib', 'bib') : ''),
+    state, start];
+}
+load();
+const notice = sessionStorage.getItem('notice'); if (notice) { toast(notice, 10000); sessionStorage.removeItem('notice'); }
+</script></body></html>

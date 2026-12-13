@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sources</title><link rel="stylesheet" href="/web/common.css">
+<style>
+#tools{margin:18px 0 4px}#q{flex:1;min-width:200px}.chip[aria-pressed=true]{border-color:var(--fg);font-weight:600}
+#rows{list-style:none;margin:0;padding:0}
+#rows li{display:grid;grid-template-columns:42px minmax(0,1fr) 150px;gap:2px 12px;padding:11px 0;border-bottom:1px solid var(--line)}
+#rows .t{font-weight:600;overflow-wrap:anywhere}#rows .st{display:flex;gap:8px;align-items:center;align-self:start}
+#rows .act{grid-column:2/4;display:flex;flex-wrap:wrap;gap:4px 16px}#rows li.over{background:var(--panel);outline:2px dashed var(--focus)}
+@media(max-width:700px){#rows li{grid-template-columns:38px 1fr}#rows .st,#rows .act{grid-column:2}}
+#ask .card{border-left:3px solid var(--orange)}#ask select{max-width:min(420px,100%)}#aside{margin-top:20px}
+#foot{position:fixed;inset:auto 0 0;background:var(--panel);border-top:1px solid var(--line);padding:11px 20px}
+#foot .in{max-width:1000px;margin:0 auto;display:flex;gap:14px;align-items:center}#foot .bar{flex:1}
+#pick{list-style:none;margin:10px 0;padding:0;max-height:44vh;overflow:auto;border:1px solid var(--line);border-radius:6px}
+#pick label{display:grid;grid-template-columns:auto 38px 1fr auto;gap:8px;padding:6px 10px;align-items:baseline}#pick li+li{border-top:1px solid var(--line)}
+</style></head><body><header id="top"></header><main class="wrap">
+<h1>Sources</h1><p class="dim" id="sum"></p>
+<label class="drop" id="drop"><input type="file" accept=".pdf,application/pdf" multiple><b>Drop all your PDFs here, or click to choose</b><br><span id="up" role="status"></span></label>
+<div id="result"></div>
+<section id="ask" hidden><h2>Needs your decision</h2><div id="asks"></div></section>
+<div class="row" id="tools"><span id="chips" class="row"></span><input id="q" type="search" placeholder="Search title, author, year or DOI" aria-label="Search sources"><button id="copy">Copy missing list</button></div>
+<ul id="rows"></ul>
+<details id="aside" hidden><summary class="dim"></summary><ul></ul></details>
+</main>
+<div id="foot" hidden><div class="in"></div></div>
+<dialog id="dlg" aria-labelledby="dlgh"><h2 id="dlgh" style="margin-top:0"></h2><div id="dlgb"></div></dialog>
+<div id="toast" role="status"></div>
+<script src="/web/common.js"></script><script>
+header('sources');
+const LABEL = {missing: 'Missing', ready: 'Ready', hand: 'Check by hand'}, COLOUR = {missing: 'orange', ready: 'green', hand: 'grey'}, ORDER = {missing: 0, ready: 1, hand: 2};
+const HINT = 'Any file names are fine. The app finds out which source each one is and renames it.';
+$('up').textContent = HINT;
+let data, job, filter = null, busy = false, timer;
+const button = (text, f, cls = 'link') => { const b = el('button', {className: cls, textContent: text, type: 'button'}); b.onclick = guard(f); return b; };
+const people = r => r.authors.length > 3 ? r.authors.slice(0, 3).join('; ') + ' and others' : r.authors.join('; ');
+const about = r => [people(r), r.year, r.venue].filter(Boolean).join(', ');
+const inJob = n => job.kind == 'analyse' ? job.papers.find(p => p.number == n) : null;
+const working = r => job.active && inJob(r.number) ? 1 : 0;  // shown first while an analysis runs
+const fresh = () => data.rows.filter(r => r.status == 'ready' && !r.checked && r.citations);
+
+const load = guard(async () => {
+  try { data = await api('sources'); } catch (e) { if (e.status == 409) return location.replace(page('thesis')); throw e; }
+  job = data.job; draw(); follow();
+});
+function draw() {
+  const n = s => data.rows.filter(r => r.status == s).length;
+  $('sum').textContent = `${n('ready')} of ${data.rows.length} ready, ${n('missing')} missing, ${n('hand')} to check by hand`;
+  $('chips').replaceChildren(...[null, 'missing', 'ready', 'hand'].map(s => {
+    const b = aria(el('button', {className: 'chip ' + (COLOUR[s] || '')}, s && el('span', {className: 'dot'}), s ? `${LABEL[s]} ${n(s)}` : `All ${data.rows.length}`), 'pressed', filter == s);
+    b.onclick = () => { filter = s; draw(); }; return b; }));
+  $('copy').hidden = !n('missing');
+  drawRows(); drawAsks(); drawAside(); drawFoot();
+}
+function statusOf(r) {
+  const w = inJob(r.number);
+  if (w?.state == 'failed' && !r.checked) return ['red', 'Analysis failed'];
+  if (w && job.active && w.state != 'done') return ['blue', {claims: 'Reading the claims', checking: 'Analysing', waiting: 'Waiting its turn'}[w.state]];
+  return [COLOUR[r.status], r.checked ? 'Analysed' : LABEL[r.status]];
+}
+function row(r) {
+  const [c, text] = statusOf(r), f = r.file, w = inJob(r.number);
+  const act = el('div', {className: 'act'});
+  if (r.doi || !f) act.append(el('a', {href: r.link, target: '_blank', rel: 'noreferrer', textContent: r.doi || (r.link.includes('google.com/search') ? 'Search Google' : 'Open link')}));
+  if (f) {
+    act.append(el('a', {href: at(`pdf/${r.number}`), target: '_blank', textContent: `View PDF (${plural(f.pages, 'page')})`, title: `${f.name}\nUploaded as ${f.original_name}`}));
+    if (r.checked) act.append(el('a', {href: page('review') + '#' + r.number, textContent: `Review ${plural(r.citations, 'citation')}`}), button('Analyse again', () => choose([r], true)));
+    if (r.long) act.append(button(r.read_pages ? `Pages to read: ${r.read_pages}` : 'Choose pages to read', () => choosePages(r)));
+    act.append(button('Replace', () => pickFor(r)), button('Remove', async () => { await api('remove', {number: r.number}); toast(`Removed from [${r.number}]. The PDF is kept under "Set aside" at the bottom.`); await load(); }));
+  } else act.append(button('Upload its PDF', () => pickFor(r)));
+  if (!f || f.scanned || r.web || r.page_link) act.append(button(r.web ? 'Save the web page again' : 'Use web page', () => webPage(r)));
+  if (!f) act.append(r.unavailable ? button('I have it after all', () => unavailable(r, false)) : button('I cannot get this PDF', () => unavailable(r, true)));
+  const li = el('li', {}, el('span', {className: 'dim', textContent: `[${r.number}]`}),
+    el('div', {}, el('div', {className: 't', textContent: r.title}), el('div', {className: 'dim', textContent: about(r)}),
+      r.problem && el('p', {className: 'warn', textContent: r.problem}),
+      r.web && el('p', {className: 'dim'}, `Web page saved on ${r.web.saved} from `, el('a', {href: r.web.url, target: '_blank', rel: 'noreferrer', textContent: r.web.url})),
+      r.unavailable && el('p', {className: 'dim', textContent: 'You cannot get this PDF. Decide its citations by hand in the review.'}),
+      f?.scanned && el('p', {className: 'warn', textContent: 'No readable text in this PDF: its quotes cannot be verified, so read the pages yourself.'}),
+      w?.state == 'failed' && !r.checked && w.note != r.problem && el('p', {className: 'bad', textContent: w.note}),
+      r.same_as.length > 0 && el('p', {className: 'warn', textContent: `Same source as ${r.same_as.map(n => `[${n}]`).join(', ')}`})),
+    el('span', {className: 'st ' + c}, el('span', {className: 'dot'}), text), act);
+  li.ondragover = e => { e.preventDefault(); li.classList.add('over'); };
+  li.ondragleave = () => li.classList.remove('over');
+  li.ondrop = e => { e.preventDefault(); e.stopPropagation(); li.classList.remove('over'); const d = [...e.dataTransfer.files]; d.length > 1 ? upload(d) : d[0] && uploadFor(r, d[0]); };
+  return li;
+}
+function drawRows() {
+  const words = $('q').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const show = data.rows.filter(r => (!filter || r.status == filter) && words.every(w => `[${r.number}] ${r.title} ${r.authors.join(' ')} ${r.year} ${r.venue} ${r.doi} ${r.file?.original_name}`.toLowerCase().includes(w)))
+    .sort((a, b) => working(b) - working(a) || ORDER[a.status] - ORDER[b.status] || a.number - b.number);
+  $('rows').replaceChildren(...show.map(row));
+  if (!show.length) $('rows').append(el('p', {className: 'dim', textContent: 'Nothing matches.'}));
+}
+const assign = async (file, r) => { await api('assign', {file, number: r.number, replace: !!r.file}); toast(`Saved as [${r.number}].${r.file ? ' The old PDF was set aside.' : ''}`); await load(); };
+function drawAsks() {
+  $('ask').hidden = !data.questions.length;
+  $('asks').replaceChildren(...data.questions.map(q => {
+    const use = n => assign(q.file, data.rows.find(x => x.number == n)), has = n => data.rows.find(x => x.number == n)?.file;
+    const all = el('select', {}, el('option', {value: '', textContent: 'Choose another source'}), ...data.rows.map(r => el('option', {value: r.number, textContent: `[${r.number}] ${r.title.slice(0, 90)}${r.file ? ' (has a PDF)' : ''}`})));
+    aria(all, 'label', 'Choose a source for ' + q.name); all.onchange = guard(() => all.value && use(+all.value));
+    const copy = q.reason.startsWith('duplicate');
+    return el('div', {className: 'card'}, el('div', {className: 'row'}, el('b', {textContent: q.name}), el('a', {href: at('waiting?file=' + encodeURIComponent(q.file)), target: '_blank', textContent: 'View'})),
+      el('p', {className: 'dim', textContent: q.reason[0].toUpperCase() + q.reason.slice(1)}),
+      !copy && q.likely.length > 0 && el('p', {textContent: q.likely.length == 1 ? 'Is it this one?' : 'Is it one of these?'}),
+      ...(copy ? [] : q.likely.map(x => el('p', {}, button(`${has(x.number) ? 'Replace the PDF of' : 'Yes, it is'} [${x.number}] ${(x.title || '').slice(0, 100)}`, () => use(x.number), '')))),
+      el('div', {className: 'row', style: 'margin-top:8px'}, !copy && all, button(copy ? 'Set the copy aside' : 'Not one of my sources', async () => { await api('aside', {file: q.file}); await load(); }, '')));
+  }));
+}
+function drawAside() {
+  const d = $('aside'); d.hidden = !data.aside.length;
+  d.firstElementChild.textContent = `Set aside (${data.aside.length})`;
+  d.lastElementChild.replaceChildren(...data.aside.map(f => el('li', {}, f.split('/').pop() + '  ', button('Put back', async () => { const r = await api('restore', {file: f}); toast(r.filed.length ? `Filed as [${r.filed[0].number}].` : 'Put back.'); await load(); }))));
+}
+$('q').oninput = () => drawRows();
+$('copy').onclick = guard(async () => {
+  const miss = data.rows.filter(r => r.status == 'missing');
+  await navigator.clipboard.writeText(miss.map(r => `[${r.number}] ${r.title}\n${about(r)}\n${r.link}`).join('\n\n'));
+  toast(`Copied ${plural(miss.length, 'source')}.`);
+});
+
+// ---------- uploading ----------
+const upload = guard(async files => {
+  if (busy) return toast('Wait until the current upload is finished.');
+  busy = true;
+  const bad = [], same = []; let sent = 0, r = {filed: []};
+  try {
+    for (const [i, f] of files.entries()) {
+      $('up').textContent = `Uploading ${i + 1} of ${files.length}: ${f.name}`;
+      if (!/\.pdf$/i.test(f.name)) { bad.push(`${f.name} is not a PDF.`); continue; }
+      try { const u = await send(at('upload'), f, 'application/pdf'); u.duplicate ? same.push(`${f.name} is ${u.duplicate}.`) : sent++; } catch (e) { if (e.message == 'Failed to fetch') throw e; bad.push(e.message); }
+    }
+    if (sent) { $('up').textContent = 'Matching the PDFs to your sources'; r = await api('scan', {}); }
+    const part = (items, title, cls = '') => items.length > 0 && el('details', {open: items.length < 6}, el('summary', {className: cls, textContent: title}), el('ul', {}, ...items.map(t => el('li', {textContent: t}))));
+    $('result').replaceChildren(el('div', {className: 'card'},
+      part(r.filed.map(x => `[${x.number}] ${x.original}`), `${plural(r.filed.length, 'PDF')} matched`) || el('p', {textContent: 'No new PDF was matched.'}),
+      part(same, `${plural(same.length, 'duplicate')} skipped`), part(bad, `${plural(bad.length, 'file')} refused`, 'bad'),
+      button('Close', () => $('result').replaceChildren())));
+  } finally { busy = false; $('up').textContent = HINT; await load(); }
+});
+dropArea($('drop'), upload);
+addEventListener('drop', e => { const f = [...e.dataTransfer.files]; if (f.length) upload(f); });
+function pickFor(r) { const i = el('input', {type: 'file', accept: '.pdf,application/pdf'}); i.onchange = () => i.files[0] && uploadFor(r, i.files[0]); i.click(); }
+const uploadFor = guard(async (r, f) => {
+  toast('Uploading ' + f.name);
+  const u = await send(at('upload?source=' + r.number), f, 'application/pdf');
+  if (!u.doubt) return assign(u.file, r);
+  $('toast').textContent = '';
+  $('dlgh').textContent = 'Is this the right paper?';
+  $('dlgb').replaceChildren(el('p', {textContent: u.doubt}), el('p', {textContent: `You are adding it to [${r.number}] ${r.title}.`}),
+    el('div', {className: 'row', style: 'margin-top:14px'}, button('Use it anyway', async () => { $('dlg').close(); await assign(u.file, r); }, 'main'),
+      button('Do not use it', async () => { $('dlg').close(); await api('aside', {file: u.file}); toast('Not used. It is kept under "Set aside" at the bottom.'); await load(); }, '')));
+  $('dlg').showModal();
+});
+
+const unavailable = async (r, yes) => {
+  await api('unavailable', {number: r.number, yes});
+  toast(yes ? `[${r.number}] is now decided by hand in the review: checked yourself, needs fixing, or kept without verification.` : `[${r.number}] is missing again.`);
+  await load();
+};
+function webPage(r) {
+  const box = el('input', {type: 'url', value: r.web?.url || r.page_link || '', placeholder: 'https://', style: 'width:100%'}), state = el('p', {className: 'dim', role: 'status'});
+  aria(box, 'label', 'Address of the web page');
+  const go = button('Save the page', async () => {
+    go.disabled = true; state.textContent = 'Opening and saving the page. This can take up to a minute.';
+    try { const w = await api('web-page', {number: r.number, url: box.value}); $('dlg').close(); toast(`Saved "${w.title}" as the PDF of [${r.number}]. Open it to check that it is the right page.`, 8000); await load(); }
+    catch (e) { state.textContent = ''; throw e; } finally { go.disabled = false; }
+  }, 'main');
+  $('dlgh').textContent = `Web page for [${r.number}]`;
+  $('dlgb').replaceChildren(el('p', {textContent: r.title}),
+    el('p', {className: 'dim', textContent: r.page_link && !r.web ? 'This is the link from your bibliography. Change it if the information is on another page.' : 'Enter the address of the page that has the information.'}), box,
+    el('p', {className: 'dim', textContent: 'The app saves the page as it is today, as a PDF with its address and the date. Pages behind a login cannot be saved this way: save those yourself with Ctrl+P and upload them.'}), state,
+    el('div', {className: 'row', style: 'margin-top:14px'}, go, button('Cancel', () => $('dlg').close(), '')));
+  box.onkeydown = e => { if (e.key == 'Enter') go.click(); };
+  $('dlg').showModal();
+}
+function choosePages(r) {
+  const box = el('input', {value: r.read_pages, placeholder: 'For example 45-62, 110', style: 'width:100%'});
+  aria(box, 'label', 'Pages to read');
+  const save = async () => { await api('choose-pages', {number: r.number, pages: box.value}); $('dlg').close(); toast('Saved. Analyse this source to use it.'); await load(); };
+  $('dlgh').textContent = `Pages to read in [${r.number}]`;
+  $('dlgb').replaceChildren(el('p', {textContent: r.file.scanned ? 'This PDF has no readable text, so the app cannot search it. Enter the pages that matter.' : 'Normally the app finds the right pages itself. Enter pages here only if it missed something. Leave it empty to go back to automatic.'}),
+    el('p', {className: 'dim', textContent: `Use the page numbers of the PDF viewer, 1 to ${r.file.pages}, not the ones printed in the book. At most 60 pages.`}), box,
+    el('div', {className: 'row', style: 'margin-top:14px'}, button('Save', save, 'main'), button('Cancel', () => $('dlg').close(), '')));
+  box.onkeydown = e => { if (e.key == 'Enter') guard(save)(); };
+  $('dlg').showModal();
+}
+
+// ---------- analysing ----------
+function choose(rows, again = false) {
+  $('dlgh').textContent = again ? 'Analyse again' : 'Analyse papers';
+  const boxes = rows.map(() => el('input', {type: 'checkbox', checked: true})), auto = el('input', {type: 'checkbox', checked: store('auto') !== false});
+  const est = el('p'), on = () => rows.filter((r, i) => boxes[i].checked);
+  const go = button('', async () => {
+    store('auto', auto.checked); go.disabled = true;
+    try { await api('check', {only: on().map(r => r.number), again, auto: auto.checked}); $('dlg').close(); await load(); } finally { go.disabled = false; }
+  }, 'main');
+  const sum = () => {
+    const p = Math.ceil(on().reduce((s, r) => s + r.percent, 0)), u = data.usage, left = u ? 100 - u.used : 100; go.disabled = !on().length; go.textContent = `Analyse ${plural(on().length, 'paper')}`;
+    est.textContent = `Estimated use: about ${p}% of a 5-hour Pro window.` + (u ? ` When Claude last reported it (${clock(u.when)}), ${u.used}% was already used; it renews at ${clock(u.resets_at)}.` : '') + (p > left * .9 ? ' This will probably need more than one window.' : '');
+    every.textContent = boxes.some(b => b.checked) ? 'Select none' : 'Select all';
+  };
+  const every = button('', () => { const to = !boxes.some(b => b.checked); boxes.forEach(b => b.checked = to); sum(); });
+  boxes.forEach(b => b.onchange = sum); sum();
+  $('dlgb').replaceChildren(rows.length > 1 ? every : '', el('ul', {id: 'pick'}, ...rows.map((r, i) => el('li', {}, el('label', {}, boxes[i], el('span', {className: 'dim', textContent: `[${r.number}]`}), el('span', {textContent: r.title}), el('span', {className: 'dim', textContent: plural(r.citations, 'citation')}))))),
+    est, el('p', {}, el('label', {}, auto, ' If the limit is reached, wait until it renews and continue')),
+    el('p', {className: 'dim', textContent: 'Everything else you do with Claude uses the same window. The computer has to stay on with the app running. The papers and the sentences that cite them are sent to Claude.'}),
+    el('div', {className: 'row', style: 'margin-top:14px'}, go, button('Cancel', () => $('dlg').close(), '')));
+  $('dlg').showModal();
+}
+function drawFoot() {
+  const box = $('foot').firstElementChild, n = fresh(), any = data.rows.some(r => r.checked);
+  $('foot').hidden = false;
+  if (job.kind == 'analyse' && job.active) {
+    const stop = button(job.state == 'waiting' ? 'Cancel waiting' : 'Stop', async () => { await api('stop', {}); await tick(); }, '');
+    stop.disabled = job.stopping;
+    box.replaceChildren(el('span', {role: 'status', textContent: jobText(job)}), el('div', {className: 'bar'}, el('i', {style: `width:${100 * finished(job) / job.papers.length}%`})), any ? el('a', {href: page('review'), textContent: 'Review finished papers'}) : '', stop);
+    return;
+  }
+  // after a limit or a stop, offer to finish exactly what was started
+  const left = ['limit', 'stopped'].includes(job.state) ? n.filter(r => inJob(r.number) && inJob(r.number).state != 'done') : [];
+  const trouble = job.kind == 'analyse' && job.error ? job.error + (job.resume_at ? ` It renews at ${clock(job.resume_at)}.` : '') : '';
+  box.replaceChildren(el('span', {className: trouble ? 'warn' : '', style: 'flex:1', textContent: trouble || (n.length ? `${plural(n.length, 'paper')} not analysed yet` : any ? 'All papers you have are analysed.' : 'Add PDFs to start.')}),
+    any ? el('a', {href: page('review'), textContent: 'Go to the review'}) : '',
+    left.length ? button(`Continue with ${plural(left.length, 'paper')}`, () => choose(left), 'main') : '',
+    n.length > left.length ? button(`Analyse ${plural(n.length, 'paper')}`, () => choose(n), left.length ? '' : 'main') : '');
+}
+const tick = guard(async () => {
+  const j = await api('check');
+  if (finished(j) != finished(job) || j.active != job.active) return load();
+  const moved = JSON.stringify(j.papers) != JSON.stringify(job.papers);
+  job = j; drawFoot(); if (moved) drawRows(); follow();
+});
+function follow() { clearTimeout(timer); if (job.active) timer = setTimeout(tick, job.state == 'waiting' ? 10000 : 1500); }
+load();
+</script></body></html>

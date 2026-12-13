@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sources: __NAME__</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1b1f24;--dim:#5c6670;--line:#dde2e7;--soft:#f4f6f8;--warn:#a15c00;--link:#0b5cad}
+@media(prefers-color-scheme:dark){:root{--bg:#15181c;--fg:#e6e9ec;--dim:#9aa5af;--line:#2d333a;--soft:#1e2328;--warn:#e5a54b;--link:#79b4f2}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
+main{max-width:1000px;margin:auto;padding:28px 20px 80px}
+h1{font-size:24px;margin:0}a{color:var(--link)}
+#sum,.dim{color:var(--dim)}
+.bar{position:sticky;top:0;background:var(--bg);padding:14px 0;display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+input,select,button{font:inherit;color:inherit;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:7px 11px}
+input{flex:1;min-width:220px}button{cursor:pointer}
+.row{display:grid;grid-template-columns:38px 1fr auto;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.n{color:var(--dim);font-variant-numeric:tabular-nums}
+.t{font-weight:600;overflow-wrap:anywhere}.have .t{font-weight:400}
+.side{text-align:right;white-space:nowrap}.warn{color:var(--warn)}
+summary{cursor:pointer;color:var(--dim)}li{margin:6px 0}
+#q{background:var(--soft);padding:12px 16px;border-radius:8px;margin:14px 0}#q:empty{display:none}
+@media(max-width:600px){.row{grid-template-columns:30px 1fr}.side{grid-column:2;text-align:left}}
+</style></head><body><main>
+<h1>Sources: __NAME__</h1><p id="sum"></p><div id="q"></div>
+<div class="bar">
+<input id="s" type="search" placeholder="Search title, author, DOI or year" aria-label="Search">
+<select id="f" aria-label="Show">
+<option value="all">All</option><option value="missing">Missing papers</option><option value="have">Downloaded</option>
+<option value="check">Details to check</option><option value="manual">Books and web pages</option></select>
+<button id="c">Copy list</button></div>
+<div id="l"></div></main>
+<script>
+const D = __DATA__;
+const $ = i => document.getElementById(i);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const link = (h, x) => { const a = el('a', '', x); a.href = h; a.target = '_blank'; a.rel = 'noreferrer'; return a; };
+const plain = s => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const R = D.rows;
+R.forEach(r => r.k = plain([r.n, r.title, r.authors.join(' '), r.year, r.doi, r.venue].join(' ')));
+const F = {all: () => true, missing: r => !r.pdf && !r.manual, have: r => !!r.pdf, check: r => ['check', 'not_found', 'error'].includes(r.status), manual: r => r.manual};
+const count = k => R.filter(F[k]).length;
+const shown = () => { const w = plain($('s').value).split(/\s+/); return R.filter(r => F[$('f').value](r) && w.every(x => r.k.includes(x))); };
+$('sum').textContent = `${R.length} references: ${count('have')} downloaded, ${count('missing')} papers missing, ${count('manual')} books or web pages, ${count('check')} with details to check`;
+if (D.questions.length) {
+  $('q').append(el('strong', '', 'PDFs that need your decision'));
+  const u = el('ul');
+  D.questions.forEach(q => u.append(el('li', '', `${q.file}: ${q.reason}` + (q.likely.length ? `. Closest: ${q.likely.map(x => `[${x.number}] ${x.title}`).join('; ')}` : ''))));
+  $('q').append(u);
+}
+function row(r) {
+  const d = el('div', 'row' + (r.pdf ? ' have' : '')), m = el('div'), s = el('div', 'side'), k = el('div');
+  m.append(el('div', 't', r.title));
+  m.append(el('div', 'dim', [r.authors.slice(0, 3).join('; ') + (r.authors.length > 3 ? ' et al.' : ''), r.year, r.venue].filter(Boolean).join(' · ')));
+  k.append(link(r.link, r.doi || 'Find it')); m.append(k);
+  r.notes.forEach(n => m.append(el('div', F.check(r) ? 'warn' : 'dim', n)));
+  if (!r.doi && r.suggested) { const g = el('div', 'warn', 'Possible DOI: '); g.append(link('https://doi.org/' + r.suggested, r.suggested)); m.append(g); }
+  const x = el('details'), u = el('ul');
+  x.append(el('summary', '', `Cited ${r.cites.length} time${r.cites.length == 1 ? '' : 's'}`));
+  r.cites.forEach(c => u.append(el('li', '', `p. ${c.p}${c.t ? ' (table)' : ''}: ${c.s}`)));
+  x.append(u); m.append(x);
+  if (r.pdf) s.append(link(r.pdf, 'Open PDF')); else s.append(el('span', r.manual ? 'dim' : 'warn', r.manual ? 'Manual check' : 'Missing'));
+  d.append(el('div', 'n', r.n), m, s);
+  return d;
+}
+const draw = () => $('l').replaceChildren(...shown().map(row));
+$('s').oninput = $('f').onchange = draw;
+draw();
+$('c').onclick = async () => {
+  const t = shown().map(r => `[${r.n}] ${r.title} | ${r.authors.join('; ')} | ${r.year || ''} | ${r.doi ? 'https://doi.org/' + r.doi : 'no DOI'}`).join('\n');
+  try { await navigator.clipboard.writeText(t); }
+  catch { const a = el('textarea'); a.value = t; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); }
+  $('c').textContent = 'Copied';
+  setTimeout(() => $('c').textContent = 'Copy list', 1500);
+};
+</script></body></html>

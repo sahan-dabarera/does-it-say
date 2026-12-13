@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DoesItSay</title><link rel="stylesheet" href="/web/common.css">
+<style>
+.thesis{display:grid;grid-template-columns:1fr auto;gap:2px 14px;align-items:start}.thesis:hover{border-color:var(--focus)}
+.thesis a{color:inherit;text-decoration:none;font-weight:650}.thesis a::after{content:"";position:absolute;inset:0}.thesis{position:relative}.thesis .tools{position:relative;z-index:1;display:flex;gap:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}@media(max-width:700px){.two{grid-template-columns:1fr}}
+#name{width:min(420px,60vw)}
+</style></head><body><main class="wrap">
+<h1>DoesItSay</h1>
+<p class="dim">Check whether the papers your thesis cites really say what you wrote.</p>
+<section class="card"><h2 style="margin-top:0">New thesis</h2>
+<div class="two">
+<label class="drop" id="pdf"><input type="file" accept=".pdf,application/pdf"><b id="pdfname">Thesis PDF</b><br><span id="pdfhint">Drop it here or click to choose</span></label>
+<label class="drop" id="bib"><input type="file" accept=".bib"><b id="bibname">Bibliography file (.bib), optional</b><br><span id="bibhint">Add it if you have it. Titles, authors and DOIs will be more accurate.</span></label>
+</div>
+<form class="row" id="form"><label>Name <input id="name" maxlength="60" required></label><button class="main" id="go" disabled>Read the thesis</button><span id="busy" class="dim" role="status"></span></form>
+</section>
+<section id="have" hidden><h2>Your theses</h2><div id="list"></div></section>
+</main><dialog id="dlg" aria-labelledby="dlgh"><h2 id="dlgh" style="margin-top:0"></h2><div id="dlgb"></div></dialog><div id="toast" role="status"></div>
+<script src="/web/common.js"></script><script>
+let pdf, bib, typed = false;
+const picked = (which, file) => { $(which + 'name').textContent = file.name; $(which + 'hint').textContent = 'Click to choose another file'; };
+dropArea($('pdf'), ([f]) => {
+  if (!/\.pdf$/i.test(f.name)) return toast('The thesis has to be a PDF.');
+  pdf = f; picked('pdf', f); $('go').disabled = false;
+  if (!typed) $('name').value = f.name.replace(/\.pdf$/i, '').slice(0, 60);
+});
+dropArea($('bib'), ([f]) => { if (!/\.bib$/i.test(f.name)) return toast('Choose a .bib file.'); bib = f; picked('bib', f); });
+$('name').oninput = () => typed = true;
+$('form').onsubmit = guard(async e => {
+  e.preventDefault(); $('go').disabled = true; $('busy').textContent = 'Uploading';
+  try {
+    const made = await send('/api/new', pdf, 'application/pdf', {'X-Name': encodeURIComponent($('name').value), ...(bib && {'X-Wait': '1'})});
+    const url = '/api/' + encodeURIComponent(made.name);
+    if (bib) try { await send(url + '/bib', bib, 'application/x-bibtex'); } catch (err) {
+      sessionStorage.setItem('notice', `The thesis is being read without the .bib file. ${err.message}`); await post(url + '/prepare', {}); }
+    location.href = `/p/${encodeURIComponent(made.name)}/thesis`;
+  } finally { $('go').disabled = false; $('busy').textContent = ''; }
+});
+const link = (text, f) => { const b = el('button', {className: 'link', type: 'button', textContent: text}); b.onclick = guard(f); return b; };
+const dialog = (title, ...body) => { $('dlgh').textContent = title; $('dlgb').replaceChildren(...body); $('dlg').showModal(); };
+const close = () => el('button', {type: 'button', textContent: 'Cancel', onclick: () => $('dlg').close()});
+const at2 = (t, path) => `/api/${encodeURIComponent(t.name)}/${path}`;
+function rename(t) {
+  const box = el('input', {value: t.name, maxLength: 60, style: 'width:100%'}); aria(box, 'label', 'New name');
+  const go = el('button', {className: 'main', type: 'button', textContent: 'Rename'});
+  go.onclick = guard(async () => { await post(at2(t, 'rename'), {name: box.value}); $('dlg').close(); toast('Renamed.'); list(); });
+  box.onkeydown = e => { if (e.key == 'Enter') go.click(); };
+  dialog(`Rename ${t.name}`, box, el('p', {className: 'dim', textContent: 'Only the name in this app and of its folder changes. Your files and decisions stay as they are.'}), el('div', {className: 'row', style: 'margin-top:14px'}, go, close()));
+  box.select();
+}
+function remove(t) {
+  const c = t.counts, go = el('button', {className: 'main', type: 'button', textContent: 'Move to the Recycle Bin', style: 'background:var(--red);border-color:var(--red)'});
+  go.onclick = guard(async () => { go.disabled = true; try { await post(at2(t, 'recycle'), {}); $('dlg').close(); toast(`${t.name} is in the Recycle Bin.`, 8000); list(); } finally { go.disabled = false; } });
+  dialog(`Remove ${t.name}?`, el('p', {textContent: c ? `This removes the thesis PDF, ${plural(c.pdfs, 'source PDF')}, the analysis results and ${plural(c.reviewed, 'decision')} you made.` : 'This removes the thesis and everything that belongs to it.'}),
+    el('p', {className: 'dim', textContent: 'Everything goes to the Windows Recycle Bin as one folder, so you can restore it from there. Files you uploaded from elsewhere on your computer are not touched.'}),
+    el('div', {className: 'row', style: 'margin-top:14px'}, go, close()));
+  $('dlgb').querySelector('button:not(.main)').focus();  // Enter must not remove anything
+}
+const list = guard(async () => {
+  const all = await answer(await fetch('/api/projects'));
+  $('have').hidden = !all.length;
+  $('list').replaceChildren(...all.map(t => { const c = t.counts; return el('div', {className: 'card thesis'}, el('a', {href: '/p/' + encodeURIComponent(t.name), textContent: t.name}),
+    el('span', {className: 'tools'}, link('Rename', () => rename(t)), link('Remove', () => remove(t))),
+    el('p', {className: 'dim', textContent: c ? `${c.ready} of ${c.sources} sources ready, ${c.missing} missing, ${c.hand} to check by hand. ${c.reviewed} of ${c.citations} citations reviewed.`
+      : t.job == 'running' ? 'Being read now' : 'Not read yet'})); }));
+});
+list();
+</script></body></html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Report</title><link rel="stylesheet" href="/web/common.css">
+<style>
+.facts{display:flex;flex-wrap:wrap;gap:6px 30px;margin:14px 0}.facts b{font-size:22px;display:block;line-height:1.25}
+.fix{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:12px 0;break-inside:avoid}
+.fix.done{opacity:.6}.fix h3{margin:0;font-size:15px;flex:1}.fix .top{display:flex;gap:12px;align-items:center}
+.old,.new{border-left:3px solid var(--line);padding:4px 10px;margin:8px 0;overflow-wrap:anywhere}.new{border-color:var(--green)}
+.lab{font-size:12px;font-weight:600;color:var(--dim);display:block}
+.cite{margin:10px 0 0;padding-top:8px;border-top:1px dashed var(--line)}.cite p{margin:3px 0}
+blockquote{margin:4px 0;padding:2px 10px;border-left:3px solid #e0b000;color:var(--dim)}
+ul.plain{padding-left:18px}ul.plain li{margin:6px 0}
+.banner{border:1px solid var(--orange);border-radius:8px;padding:10px 14px;margin:12px 0}
+.tools{margin:12px 0}
+@media print{
+  :root{color-scheme:light;--bg:#fff;--fg:#000;--dim:#444;--line:#bbb;--panel:#f3f3f3}
+  header,.tools,.noprint{display:none!important}.wrap{max-width:none;padding:0}.fix.done{opacity:1}a{color:inherit;text-decoration:none}
+}
+</style></head><body><header id="top"></header><main class="wrap" id="main"><p class="dim">Making the report</p></main><div id="toast" role="status"></div>
+<script src="/web/common.js"></script><script>
+header('report');
+const KINDS = {reword: 'Change the wording', source: 'Use a different source', remove_citation: 'Remove the citation', remove_claim: 'Remove the statement'};
+const COPY = async (text, what) => { await navigator.clipboard.writeText(text); toast(what + ' copied.'); };
+const copyButton = (text, what = 'Sentence') => { const b = el('button', {className: 'link noprint', textContent: 'Copy'}); b.onclick = guard(() => COPY(text, what)); return b; };
+const review = key => el('a', {className: 'noprint', href: page('review') + '#k-' + key, textContent: 'Open in the review'});
+const who = i => `[${i.reference}] ${i.title}`;
+function citation(i) {
+  const fix = i.fix || {};
+  return el('div', {className: 'cite'},
+    el('p', {}, el('b', {textContent: who(i)}), i.latex_key ? el('span', {className: 'dim', textContent: `  LaTeX key: ${i.latex_key}`}) : '', '  ', review(i.key)),
+    el('p', {}, el('span', {className: 'lab', textContent: 'What to do'}), fix.kind ? KINDS[fix.kind] : el('span', {className: 'dim', textContent: 'Not decided yet'})),
+    fix.needs && el('p', {}, el('span', {className: 'lab', textContent: 'The new source has to show'}), fix.needs),
+    el('p', {}, el('span', {className: 'lab', textContent: 'Result of the check'}), i.verdict + (i.reason ? '. ' + i.reason : '')),
+    ...i.quotes.map(q => el('blockquote', {}, `p. ${q.page}: "${q.quote}"`, q.unchecked ? ' (not verified)' : '')),
+    i.note && el('p', {}, el('span', {className: 'lab', textContent: 'Your note'}), i.note));
+}
+function fixCard(f, n) {
+  const done = el('input', {type: 'checkbox', checked: f.done}), box = el('div', {className: 'fix' + (f.done ? ' done' : '')});
+  done.onchange = guard(async () => { await api('done', {keys: f.keys, done: done.checked}); f.done = done.checked; box.classList.toggle('done', f.done); counts(); });
+  box.append(...[el('div', {className: 'top'}, el('h3', {textContent: `${n}. Page ${f.page}${f.section ? ', ' + f.section : ''}`}), el('label', {className: 'noprint'}, done, ' Done in the thesis')),
+    el('div', {className: 'old'}, el('span', {className: 'lab', textContent: f.in_table ? 'Table row now' : 'Now'}), f.sentence),
+    ...f.new.map(t => el('div', {className: 'new'}, el('span', {className: 'lab'}, 'New ', copyButton(t)), t)),
+    f.new.length > 1 && el('p', {className: 'warn', textContent: 'These new sentences replace the same sentence. Combine them.'}),
+    ...f.items.map(citation),
+    f.also.length > 0 && el('p', {className: 'dim', style: 'margin-top:8px', textContent: 'Also cited in this sentence: ' + f.also.map(a => `[${a.reference}] (${a.fine ? 'OK' : 'not confirmed'})`).join(', ')})].filter(Boolean));
+  return box;
+}
+let r;
+function counts() {
+  const c = r.counts, done = r.fixes.filter(f => f.done).length;
+  $('facts').replaceChildren(...[[c.fixes, `places to fix, ${done} done`], [c.ok, 'OK'], [c.hand, 'checked by hand'], [c.keep, 'kept without verification'], [c.left, 'still to review']]
+    .map(([n, t]) => el('div', {}, el('b', {textContent: n}), t)));
+}
+const section = (title, ...body) => [el('h2', {textContent: title}), ...body];
+const short = (i, extra) => el('li', {}, `Page ${i.page}, ${who(i)}: `, el('span', {className: 'dim', textContent: i.sentence}), extra ? el('div', {textContent: extra}) : '', ' ', review(i.key));
+guard(async () => {
+  try { r = await api('report'); } catch (e) { if (e.status == 409) return location.replace(page('thesis')); throw e; }
+  const c = r.counts;
+  const out = [el('h1', {textContent: 'Report'}), el('p', {className: 'dim', textContent: `${r.pdf}, ${new Date(r.created).toLocaleString()}. Page numbers are those of the PDF viewer.`}),
+    c.left && el('div', {className: 'banner'}, el('b', {textContent: `Not finished: ${c.left} of ${c.citations} citations are not reviewed yet. `}), el('a', {className: 'noprint', href: page('review'), textContent: 'Continue the review'})),
+    el('div', {className: 'facts', id: 'facts'}),
+    el('div', {className: 'row tools'}, el('button', {className: 'main', textContent: 'Save as PDF or print', onclick: () => print()}),
+      el('a', {href: at('report.md'), textContent: 'Download as a text file (.md)'}),
+      el('span', {className: 'dim', textContent: 'The text file is handy for editing with Claude later.'})),
+    ...section('Fixes, in the order of the thesis', r.fixes.length ? el('p', {className: 'dim noprint', textContent: 'Tick each one when it is done in your thesis. Sentences come from the PDF, so formulas may look different in your LaTeX source.'}) : el('p', {className: 'dim', textContent: 'Nothing is marked as needing a fix.'}), ...r.fixes.map((f, n) => fixCard(f, n + 1)))];
+  if (r.replace.length) out.push(...section('Sources to replace', el('ul', {className: 'plain'}, ...r.replace.map(x => el('li', {}, el('b', {textContent: `[${x.reference}] ${x.title}`}),
+    el('ul', {}, ...x.uses.map(u => el('li', {}, `Page ${u.page}: ${u.sentence}`, u.needs ? el('div', {textContent: 'The new source has to show: ' + u.needs}) : ''))))))));
+  if (r.unsure.length) out.push(...section('Not verified', el('p', {className: 'dim', textContent: 'Kept without a check, or open with nothing the app could verify, such as sources without a PDF or with unreadable text.'}),
+    el('ul', {className: 'plain'}, ...r.unsure.map(i => short(i, (i.decision == 'keep' ? 'Kept as it is.' : 'Still open.') + (i.note ? ' Note: ' + i.note : ''))))));
+  if (r.hand.length) out.push(...section('Checked by hand', el('ul', {className: 'plain'}, ...r.hand.map(i => short(i, 'Checked in: ' + i.note)))));
+  if (r.web.length) out.push(...section('Web pages that were used', el('ul', {className: 'plain'}, ...r.web.map(w => el('li', {}, `[${w.reference}] ${w.title}: `, el('a', {href: w.url, textContent: w.url}), `, saved on ${w.saved}`)))));
+  if (r.bib.length) out.push(...section('Bibliography', ...r.bib.map(b => el('details', {open: true}, el('summary', {textContent: `${b.title} (${b.items.length})`}),
+    el('ul', {className: 'plain'}, ...b.items.map(i => el('li', {}, el('span', {className: 'dim', textContent: i.id + '  '}), i.text)))))));
+  if (r.ok.length) out.push(...section('Checked and OK', el('ul', {className: 'plain'}, ...r.ok.map(i => short(i, i.note && 'Note: ' + i.note)))));
+  $('main').replaceChildren(...out.filter(Boolean));
+  counts();
+})();
+</script></body></html>

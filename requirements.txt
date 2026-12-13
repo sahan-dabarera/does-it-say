@@ -1,0 +1,8 @@
+pymupdf
+httpx
+rapidfuzz
+bibtexparser<2
+pylatexenc
+pytest
+fastapi
+uvicorn
