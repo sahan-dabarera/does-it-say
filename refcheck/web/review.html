@@ -181,7 +181,14 @@ function drawTop() {
   const chip = (c, text, title) => { const b = aria(el('button', {className: 'chip ' + (c || ''), title}, c && el('span', {className: 'dot'}), text), 'pressed', c ? on.has(c) : !on.size); b.onclick = e => filter(e, c); return b; };
   $('chips').replaceChildren(chip(null, `All ${data.items.length}`, 'Show every citation'), ' ', ...Object.keys(NAMES).filter(c => data.items.some(i => i.colour == c)).map(c =>
     chip(c, `${SHORT[c]} ${data.items.filter(i => i.colour == c).length}`, `${NAMES[c]}. Click to see only these, Ctrl+click to add them.`)).flatMap(b => [b, ' ']));
-  $('prog').textContent = `${data.items.filter(reviewed).length} of ${data.items.length} reviewed`;
+  const done = data.items.filter(reviewed).length, view = data.items.filter(i => !on.size || on.has(i.colour)), left = view.filter(i => !reviewed(i)).length;
+  $('prog').replaceChildren(el('b', {textContent: left ? `${left} left` : `All ${view.length} done`}), on.size ? (left ? ` of ${view.length} in this view` : ' in this view') + ' · ' : ' · ', `${done} of ${data.items.length} reviewed`);
+  $('prog').title = on.size ? 'Citations in the chosen colours that still have no decision' : 'Citations that still have no decision';
+}
+// how many in the chosen colours still have no decision, besides this one
+function leftText(i) {
+  const left = data.items.filter(x => (!on.size || on.has(x.colour)) && !reviewed(x) && x != i).length;
+  return left ? `${plural(left, 'citation')} left in this view.` : 'That was the last one in this view.';
 }
 function drawList() {
   const v = visible();
@@ -269,7 +276,7 @@ function decideBox() {
   const inChat = document.body.classList.contains('chatting');
   // in the chat, say what comes next once there is a decision
   const after = inChat && el('div', {className: 'next-step'},
-    reviewed(i) ? el('span', {className: 'dim', textContent: 'Saved: ' + {ok: 'OK', fix: 'Needs fixing', hand: 'Checked by hand', keep: 'Kept, not verified'}[d.decision] + '.'}) : '',
+    reviewed(i) ? el('span', {className: 'dim', textContent: 'Saved: ' + {ok: 'OK', fix: 'Needs fixing', hand: 'Checked by hand', keep: 'Kept, not verified'}[d.decision] + '. ' + leftText(i)}) : '',
     reviewed(i) ? btn('Next issue', 'J', nextIssue) : '', btn('Back to the list', 'Esc', () => chatting(false)));
   $('decide').replaceChildren(actions(i), after || '', d.decision == 'fix' && reviewed(i) ? fixBox(i) : '',
     el('details', {id: 'notebox', open: !!d.note || i.by_hand}, el('summary', {}, 'Note', el('kbd', {textContent: 'M'})), note),
@@ -495,7 +502,6 @@ function drawWrap(i) {
     if (current == i) decideBox();  // the hidden decision panel keeps the same note, so Y or N cannot overwrite it
   };
   note.onkeydown = e => { if (e.key == 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); nextIssue(); } };
-  const left = visible().filter(x => !reviewed(x) && x != i).length;
   const go = el('button', {className: 'main'}, 'Next issue', el('kbd', {textContent: 'J'}));
   go.onclick = nextIssue;
   const chat = btn('Back to the chat', null, () => { wrapFlush(); wrapUp = null; decideBox(); loadChat(); });
@@ -509,7 +515,7 @@ function drawWrap(i) {
     sentence || needs || (f.kind == 'remove_claim' ? el('p', {textContent: 'Remove this statement from the thesis: ' + i.sentence}) : ''),
     el('h3', {textContent: 'Your note'}), note,
     el('div', {className: 'go'}, go, chat),
-    el('p', {className: 'dim', style: 'margin-top:8px', textContent: left ? `${plural(left, 'citation')} in this view still without a decision.` : 'This was the last citation in this view without a decision.'})));
+    el('p', {className: 'dim', style: 'margin-top:8px', textContent: leftText(i)})));
   $('talk').scrollTop = 0;
   setTimeout(() => note.focus(), 50);
 }
