@@ -53,6 +53,7 @@ textarea{width:100%;resize:vertical;margin-top:6px}
 .msg{border-radius:8px;padding:8px 11px;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.you{background:var(--panel);align-self:flex-end;max-width:92%}.msg.claude{border:1px solid var(--line)}.msg.info{color:var(--dim);font-size:13px;border:1px dashed var(--line)}
 .msg .quote{white-space:normal;font-size:13px}
+.ctx{margin-top:6px;white-space:normal}.ctx summary{cursor:pointer;color:var(--fg,inherit)}.ctx .quote{color:var(--fg,inherit)}.ctx p{margin:4px 0 0}
 .msg.claude{white-space:normal}.md>:first-child{margin-top:0}.md>:last-child{margin-bottom:0}.md p,.md ul,.md ol,.md pre,.md blockquote{margin:0 0 7px}.md ul,.md ol{padding-left:20px}.md li{margin:2px 0}.md li>ul,.md li>ol{margin:2px 0 0}.md .h{font-weight:600;margin-top:10px}.md code{background:var(--panel);border-radius:4px;padding:0 4px;font-size:.92em}.md pre{background:var(--panel);border-radius:6px;padding:6px 9px;white-space:pre-wrap;font-size:13px}.md blockquote{border-left:3px solid var(--line);padding-left:9px;color:var(--dim)}
 .idea{white-space:normal;margin-top:8px;border-left:3px solid var(--focus);padding:6px 10px;background:var(--panel);border-radius:0 6px 6px 0}
 .idea b{display:block;font-size:12px;color:var(--dim)}.idea p{white-space:pre-wrap}
@@ -383,7 +384,7 @@ const loadChat = guard(async () => {
   if (current != i || !document.body.classList.contains('chatting')) return;
   drawChat(i, c);
   if (c.busy) talkTimer = setTimeout(loadChat, 1500);
-  else if (c.messages.length && !i.chat) { i.chat = true; drawList(); }
+  if (c.messages.length && !i.chat) { i.chat = true; drawList(); }
 });
 function quoteButton(q) {
   const b = el('button', {className: 'quote', title: q.quote}, el('span', {className: 'q'}, el('span', {className: 'dim', textContent: `p. ${q.page}  `}), q.quote),
@@ -405,6 +406,19 @@ function idea(i, s) {
   return el('div', {className: 'idea'}, el('b', {textContent: s.kind == 'ok' ? 'Suggestion: keep it as it is' : 'Suggestion: ' + KINDS[s.kind]}),
     s.sentence && el('p', {textContent: s.sentence}), s.needs && el('p', {textContent: 'The new source has to show: ' + s.needs}), el('div', {className: 'row', style: 'margin-top:6px'}, use));
 }
+// the passages and the claim stay at hand in the chat, so you can read along while Claude answers
+let contextOpen = true;
+function context(i) {
+  const s = data.sources[i.reference];
+  if (!i.evidence.length && !i.claim) return '';
+  const quotes = i.evidence.map((e, n) => { const b = aria(el('button', {className: 'quote', title: e.quote}, el('span', {className: 'q'}, el('span', {className: 'dim', textContent: `p. ${e.page}  `}), e.quote)), 'current', n == passage);
+    b.onclick = () => { pass(n); document.querySelectorAll('#talk .ctx .quote').forEach((q, k) => aria(q, 'current', k == passage)); }; return b; });
+  const d = el('details', {className: 'ctx', open: contextOpen},
+    el('summary', {textContent: i.evidence.length ? `${s.scanned ? 'Pages to read' : 'Passages in the paper'} (${i.evidence.length}) and the claim` : 'The claim being checked'}),
+    ...quotes, i.claim && el('p', {className: 'dim', textContent: 'Claim being checked: ' + i.claim}));
+  d.ontoggle = () => { contextOpen = d.open; };
+  return d;
+}
 function drawChat(i, c) {
   const wrapping = wrapUp == i.key && !c.busy;
   document.body.classList.toggle('wrapping', wrapping);
@@ -413,7 +427,8 @@ function drawChat(i, c) {
   over.onclick = guard(async () => { await api('chat-clear', {key: i.key}); i.chat = false; drawList(); loadChat(); });
   $('chathead').replaceChildren(verdict(i), c.messages.length && !c.busy ? over : '', back);
   const first = el('div', {className: 'msg info'}, i.reason ? 'The check said: ' + i.reason : 'This citation has not been checked by the app.',
-    el('br'), 'Claude sees your sentence with the text around it, this result, your note and ' + (data.sources[i.reference].pdf ? 'the paper.' : 'no copy of the paper.'));
+    el('br'), 'Claude sees your sentence with the text around it, this result, your note and ' + (data.sources[i.reference].pdf ? 'the paper.' : 'no copy of the paper.'),
+    context(i));
   const msgs = c.messages.map(m => m.role == 'you' ? el('div', {className: 'msg you', textContent: m.text})
     : el('div', {className: 'msg claude'}, markdown(m.text), ...m.quotes.map(quoteButton), idea(i, m.suggestion)));
   const state = c.busy ? el('div', {className: 'msg info', textContent: 'Claude is reading and answering. This takes 10 to 60 seconds.'})
@@ -524,6 +539,7 @@ const sendChat = guard(async text => {
   if (text === undefined) { text = $('say').value.trim(); if (!text) return; }
   $('send').disabled = true;
   try { await api('chat', {key: i.key, text}); if (text) $('say').value = ''; } finally { $('send').disabled = false; }
+  if (!i.chat) { i.chat = true; drawList(); }
   if (current == i) loadChat();
 });
 $('ask').onsubmit = e => { e.preventDefault(); sendChat(); };
